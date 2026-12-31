@@ -1,0 +1,17 @@
+{
+  "name": "mini-language-interpreter",
+  "version": "1.0.0",
+  "description": "A complete tree-walking interpreter: lexer, recursive-descent parser, closures, control flow and REPL",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "mini": "src/repl.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node src/repl.js",
+    "demo": "node examples/run.js"
+  },
+  "license": "MIT",
+  "author": "Ali Zain"
+}
