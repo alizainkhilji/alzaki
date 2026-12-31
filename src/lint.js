@@ -6,6 +6,7 @@ import { BUILTIN_SIGNATURES } from "./checker.js";
 
 const CAPABILITY_BUILTINS = {
   readFile: "filesystem", writeFile: "filesystem", listDir: "filesystem",
+  fileExists: "filesystem", appendFile: "filesystem", deleteFile: "filesystem",
   fetch: "network", httpGet: "network", exec: "system", env: "system",
 };
 

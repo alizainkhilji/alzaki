@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alzaki — A Smart, Secure Programming Language</title>
+<meta name="description" content="Alzaki is a security-first programming language by Ali Zain Khilji. Code gets no file, network or system access unless the host grants it. Try it in your browser.">
+<style>
+  :root { --bg:#0b1020; --panel:#121a33; --panel2:#0e152b; --text:#e8ecf8;
+    --muted:#9aa7c7; --accent:#2dd4bf; --accent2:#f59e0b; --border:#22305c;
+    --danger:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6; }
+  a { color: var(--accent); }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center;
+    justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); }
+  .brand { font-size:22px; font-weight:800; letter-spacing:.5px; }
+  .brand span { color: var(--accent); }
+  nav { display:flex; flex-wrap:wrap; gap:16px; font-size:15px; }
+  nav a { color: var(--muted); text-decoration:none; }
+  nav a:hover { color: var(--text); }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: clamp(30px, 6vw, 52px); line-height:1.15; margin: 18px 0 10px; }
+  h1 .hl { color: var(--accent); }
+  .sub { color: var(--muted); font-size: clamp(16px, 2.6vw, 20px); max-width: 760px; }
+  .badges { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 6px; }
+  .badge { border:1px solid var(--border); background:var(--panel);
+    padding:4px 12px; border-radius:999px; font-size:13px; color:var(--muted); }
+  .badge b { color: var(--accent); }
+  section { margin-top: 44px; }
+  h2 { font-size: 26px; margin: 0 0 14px; }
+  .playground { background: var(--panel); border:1px solid var(--border);
+    border-radius: 14px; overflow: hidden; }
+  .pg-bar { display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+    padding: 12px 14px; border-bottom:1px solid var(--border); background:var(--panel2); }
+  .pg-bar select, .pg-bar button { font: inherit; font-size:15px; border-radius:8px;
+    border:1px solid var(--border); padding:8px 14px; min-height:44px; }
+  .pg-bar select { background: var(--panel); color: var(--text); max-width:100%; }
+  .run { background: var(--accent); color:#04241f; font-weight:700; border:none; cursor:pointer; }
+  .check { background: transparent; color: var(--text); cursor:pointer; }
+  textarea { width:100%; min-height: 300px; resize: vertical; border:none; outline:none;
+    background: #0a0f22; color: #d7e3ff; padding:16px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size:15px; line-height:1.55; tab-size:2; }
+  .output { border-top:1px solid var(--border); padding:14px 16px; min-height:84px;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size:15px;
+    white-space: pre-wrap; word-break: break-word; }
+  .output .label { color: var(--muted); font-family: system-ui, sans-serif;
+    font-size:13px; text-transform: uppercase; letter-spacing:1px; margin-bottom:6px; }
+  .output .error { color: var(--danger); }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:14px; }
+  .card { background: var(--panel); border:1px solid var(--border);
+    border-radius:12px; padding:18px; }
+  .card h3 { margin:0 0 8px; font-size:18px; }
+  .card p { margin:0; color:var(--muted); font-size:15px; }
+  pre.code { background:#0a0f22; border:1px solid var(--border); border-radius:12px;
+    padding:16px; overflow-x:auto; font-size:14.5px; line-height:1.55; }
+  footer { border-top:1px solid var(--border); padding:22px 20px; color:var(--muted);
+    font-size:14.5px; display:flex; flex-wrap:wrap; gap:8px 22px; }
+  @media (max-width: 560px) { textarea { min-height: 240px; } .pg-bar button { flex:1; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">AL<span>ZAKI</span></div>
+  <nav>
+    <a href="#playground">Playground</a>
+    <a href="#features">Features</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/alizainkhilji/alzaki">GitHub</a>
+    <a href="https://alizain.indevs.in">Ali Zain Khilji</a>
+  </nav>
+</header>
+<main>
+  <h1>A programming language that is <span class="hl">secure by default</span>.</h1>
+  <p class="sub">Alzaki code gets no file, network or system access unless the
+  host grants a scoped permission. Readable syntax, a real type checker,
+  structs, pattern matching, a bytecode VM — built by
+  <a href="https://alizain.indevs.in">Ali Zain Khilji</a>.</p>
+  <div class="badges">
+    <span class="badge">Version <b>0.9.0</b></span>
+    <span class="badge"><b>67</b> tests passing</span>
+    <span class="badge">File extension <b>.alz</b></span>
+    <span class="badge">Command <b>alzaki run</b></span>
+    <span class="badge">MIT license</span>
+  </div>
+
+  <section id="playground">
+    <h2>Try Alzaki in your browser</h2>
+    <div class="playground">
+      <div class="pg-bar">
+        <select id="examples" aria-label="Choose an example"></select>
+        <button class="run" id="runBtn" type="button">▶ Run</button>
+        <button class="check" id="checkBtn" type="button">Type-check</button>
+      </div>
+      <textarea id="editor" spellcheck="false" aria-label="Alzaki code editor"></textarea>
+      <div class="output" id="output">
+        <div class="label">Output</div>
+        <div id="outputBody">Press Run. The playground grants no file, network or system permission — try readFile and watch it refuse.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2>Why Alzaki</h2>
+    <div class="grid">
+      <div class="card"><h3>🔒 Scoped permissions</h3>
+        <p>A program declares what it needs; the host approves a specific
+        folder, host or command — or nothing. Unscoped access is refused,
+        never silently widened.</p></div>
+      <div class="card"><h3>🧭 Errors before running</h3>
+        <p>The type checker catches wrong types, undefined names and bad
+        calls before execution, with exact line, column and a hint.</p></div>
+      <div class="card"><h3>🧩 Modern language</h3>
+        <p>Structs, enums, pattern matching, generics, modules,
+        Option/Result, async tasks and channels.</p></div>
+      <div class="card"><h3>⚡ Fast tiers</h3>
+        <p>Interpreter, bytecode VM, JIT tier, plus WebAssembly and native
+        targets for the numeric subset — benchmarked honestly.</p></div>
+      <div class="card"><h3>🛠️ Full tooling</h3>
+        <p>CLI, formatter, linter, security audit, debugger, package
+        manager with signed packages, LSP and a VS Code extension.</p></div>
+      <div class="card"><h3>📚 Real standard library</h3>
+        <p>Strings, arrays, math, maps, JSON, dates, regex, logging and
+        permission-gated file access — no package needed for the basics.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Security in one example</h2>
+    <pre class="code">// This program declares what it needs. The host must approve it:
+//   alzaki run app.alz --approve-manifest
+permissions {
+  filesystem: read("./data");
+  network: none;
+  system: none;
+}
+print(unwrap(listDir("./data")));   // allowed: inside the granted folder
+print(unwrap(readFile("/etc/passwd")));  // refused: outside the scope</pre>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <pre class="code">git clone https://github.com/alizainkhilji/alzaki
+cd alzaki
+npm link
+alzaki run examples/shop-bill.alz</pre>
+    <p class="sub">Editor support lives in <code>editors/vscode</code> in the
+    repo — highlighting, snippets and live diagnostics. It is not on the
+    Marketplace yet; the folder README shows the two-minute source install.</p>
+  </section>
+</main>
+<footer>
+  <span>Alzaki by <a href="https://alizain.indevs.in">Ali Zain Khilji</a></span>
+  <a href="https://github.com/alizainkhilji/alzaki">github.com/alizainkhilji/alzaki</a>
+  <a href="mailto:contact@alizain.indevs.in">contact@alizain.indevs.in</a>
+  <a href="https://wa.me/923035559246">WhatsApp +92 303 5559246</a>
+</footer>
+
+<script src="alzaki-bundle.js"></script>
+<script>
+const EXAMPLES = {
+  "Shop bill (real life)": `// A small shop bill with discount and change
+struct Item { name: String, price: Number, qty: Number }
+
+let cart = [
+  Item { name: "Chai", price: 120, qty: 2 },
+  Item { name: "Biscuit", price: 80, qty: 3 },
+  Item { name: "Doodh", price: 220, qty: 1 }
+];
+
+for item in cart {
+  print(padEnd(item.name, 10) + " x" + str(item.qty) + "  " + str(item.price * item.qty));
+}
+let total = sum(map(cart, fn(item) { return item.price * item.qty; }));
+let payable = total - round(total * 10 / 100);
+print("Payable: " + str(payable));
+print("Change from 1000: " + str(1000 - payable));`,
+  "Student grades": `let students = [
+  { "name": "Ali", "marks": 92 },
+  { "name": "Fatima", "marks": 78 },
+  { "name": "Ayesha", "marks": 85 }
+];
+let ranked = sortBy(students, fn(s) { return 0 - s.marks; });
+for s in ranked { print(padEnd(s.name, 8) + str(s.marks)); }
+print("Average: " + str(round(avg(map(students, fn(s) { return s.marks; })))));
+print("Topper: " + unwrap(first(ranked)).name);`,
+  "Pattern matching": `enum Shape { Circle(Number), Rect(Number, Number), Empty }
+
+fn area(s: Shape) -> Number {
+  return match s {
+    Shape.Circle(r) => 3 * r * r,
+    Shape.Rect(w, h) => w * h,
+    Shape.Empty => 0
+  };
+}
+print(area(Shape.Circle(2)));
+print(area(Shape.Rect(3, 5)));`,
+  "Security: permission denied": `// The playground grants no permissions.
+// Alzaki refuses instead of silently allowing access.
+print(unwrap(readFile("secret.txt")));`,
+  "Type error caught early": `fn calculate(a: Number, b: Number) -> Number {
+  return a + b;
+}
+// This never runs: the checker stops it first.
+print(calculate(20, "thirty"));`,
+  "Word counter": `let text = "Alzaki ek mehfooz language hai Alzaki mein code ijazat baghair file nahi parh sakta";
+let all = words(lower(text));
+print("Kul alfaaz: " + str(len(all)));
+print("Alzaki kitni dafa: " + str(count(all, "alzaki")));
+print(titleCase("ali zain khilji"));`
+};
+
+const editor = document.getElementById("editor");
+const select = document.getElementById("examples");
+const outputBody = document.getElementById("outputBody");
+for (const name of Object.keys(EXAMPLES)) {
+  const option = document.createElement("option");
+  option.value = name;
+  option.textContent = name;
+  select.appendChild(option);
+}
+function loadExample() { editor.value = EXAMPLES[select.value]; }
+select.addEventListener("change", loadExample);
+loadExample();
+
+editor.addEventListener("keydown", event => {
+  if (event.key === "Tab") {
+    event.preventDefault();
+    const start = editor.selectionStart;
+    editor.setRangeText("  ", start, editor.selectionEnd, "end");
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") runCode();
+});
+
+function show(lines, error) {
+  outputBody.textContent = "";
+  for (const line of lines) {
+    const div = document.createElement("div");
+    div.textContent = line;
+    outputBody.appendChild(div);
+  }
+  if (error) {
+    const div = document.createElement("div");
+    div.className = "error";
+    div.textContent = "Error: " + error;
+    outputBody.appendChild(div);
+  }
+  if (!lines.length && !error) outputBody.textContent = "(no output)";
+}
+function runCode() {
+  const result = window.Alzaki.runAlzaki(editor.value);
+  show(result.outputs, result.error);
+}
+document.getElementById("runBtn").addEventListener("click", runCode);
+document.getElementById("checkBtn").addEventListener("click", () => {
+  const result = window.Alzaki.checkAlzaki(editor.value);
+  show(result.ok ? ["Type check passed. No errors."] : [], result.error);
+});
+</script>
+</body>
+</html>

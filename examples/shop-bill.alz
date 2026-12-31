@@ -1,0 +1,22 @@
+// Real life: a small shop bill with discount and change.
+// Run: alzaki run examples/shop-bill.alz
+struct Item { name: String, price: Number, qty: Number }
+
+let cart = [
+  Item { name: "Chai", price: 120, qty: 2 },
+  Item { name: "Biscuit", price: 80, qty: 3 },
+  Item { name: "Doodh", price: 220, qty: 1 }
+];
+
+let lines = map(cart, fn(item) {
+  return padEnd(item.name, 10) + " x" + str(item.qty) + "  " + str(item.price * item.qty);
+});
+for line in lines { print(line); }
+
+let total = sum(map(cart, fn(item) { return item.price * item.qty; }));
+let discount = round(total * 10 / 100);
+let payable = total - discount;
+print("Total:    " + str(total));
+print("Discount: " + str(discount));
+print("Payable:  " + str(payable));
+print("Change from 1000: " + str(1000 - payable));

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.0 — Expansion
+
+- **Bigger standard library:** strings (`repeat padStart padEnd substring
+  charAt indexOf capitalize titleCase lines words isBlank
+  countOccurrences replaceFirst trimStart trimEnd`), arrays (`sum avg
+  first last slice concat unique flatten zip enumerate count find any all
+  take drop chunk sortBy groupBy`), math (`clamp sign trunc ln log10 exp
+  sin cos tan pi tau euler gcd lcm isEven isOdd factorial percent
+  seededRandom`), maps (`entries merge getOr removeKey`), JSON
+  (`jsonPretty jsonGet`). Type checker signatures included; optional
+  trailing arguments are now checked properly.
+- **File helpers behind permission:** `fileExists`, `appendFile`,
+  `deleteFile` join `readFile`/`writeFile`/`listDir` — denied by default,
+  scoped to granted folders, symlink escape blocked, `Result` returns.
+- **Real-life examples:** shop bill, student grades, expense tracker,
+  to-do list, word counter, password checker — all run in tests.
+- **VS Code extension** (`editors/vscode`): TextMate highlighting,
+  language configuration, snippets, run/check commands and an LSP client
+  for live diagnostics, hover and completion. Source install for now,
+  not on the Marketplace yet.
+- **Browser playground** (https://alzaki.alizain.indevs.in): the real
+  interpreter bundled for the browser (`scripts/build-playground.mjs`),
+  examples, run and type-check. No file, network, system or thread
+  permission is granted there — secure by default, proven in tests.
+- 67 tests.
+
 ## 0.8.0 — Completion
 
 - **JIT tier** (`alzaki run --jit`, `JitTier` adaptive): runtime

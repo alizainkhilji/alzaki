@@ -1,0 +1,10 @@
+// Real life: count words in a paragraph and find the longest word.
+// Run: alzaki run examples/word-counter.alz
+let text = "Alzaki ek mehfooz language hai Alzaki mein code ijazat baghair file nahi parh sakta";
+let all = words(lower(text));
+print("Kul alfaaz: " + str(len(all)));
+print("Alag alfaaz: " + str(len(unique(all))));
+print("Alzaki kitni dafa: " + str(count(all, "alzaki")));
+let longest = unwrap(first(sortBy(unique(all), fn(w) { return 0 - len(w); })));
+print("Sab se lamba lafz: " + longest);
+print(titleCase("ali zain khilji"));

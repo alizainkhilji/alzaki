@@ -6,7 +6,7 @@ Named from **Al**i **Za**in **Khi**lji.
 Alzaki is readable, checks types before it runs, and is **secure by
 default**: a program gets no filesystem, network or system access unless
 the host grants a scoped permission. Every claim here is proven by the
-test suite (57 tests) and published benchmarks.
+test suite (67 tests) and published benchmarks.
 
 > Honest scope: Alzaki does not claim to be ahead of Python, JavaScript or
 > Rust — those took years. The JIT tier uses the host engine's JIT, and
@@ -26,7 +26,7 @@ alzaki debug examples/fib.alz --break=3
 alzaki parallel a.alz b.alz       # parallel OS threads
 alzaki registry serve             # hosted package registry server
 alzaki check examples/typed.alz   # type-check only
-alzaki test                       # 57 tests
+alzaki test                       # 67 tests
 alzaki repl                       # interactive shell
 npm run bench                     # interpreter vs VM benchmarks
 ```
@@ -72,7 +72,7 @@ commands without a shell. Resource limits stop runaway programs cleanly.
 Installed packages are verified by SHA-256 integrity and optional Ed25519
 signatures. See [SECURITY.md](SECURITY.md).
 
-## What is included (v0.8.0, Phases 1-7 + completion)
+## What is included (v0.9.0)
 
 - **Language:** structs, enums, pattern matching, generics with inference,
   modules, `Option`/`Result` with `?`, gradual static type checker
@@ -83,11 +83,15 @@ signatures. See [SECURITY.md](SECURITY.md).
 - **Security:** scoped permissions enforced, permission manifests, verified
   packages, `alzaki audit` capability scanner
 - **Runtime:** async/await cooperative tasks, channels, real parallel OS
-  threads (`threadRun`, `alzaki parallel`), standard library
-  (JSON, date/time, regex, collections, curl-free HTTP behind permission)
+  threads (`threadRun`, `alzaki parallel`), standard library (strings,
+  arrays, math, maps, JSON, date/time, regex, curl-free HTTP and file
+  access behind scoped permission)
 - **Ecosystem:** comment-preserving formatter, linter, debugger with
   breakpoints/stepping/locals, package manager with local + hosted
-  registry and lockfile, LSP server (diagnostics, hover, completion)
+  registry and lockfile, LSP server (diagnostics, hover, completion),
+  VS Code extension (`editors/vscode`: highlighting, snippets, live
+  diagnostics), browser playground at https://alzaki.alizain.indevs.in
+  running the real interpreter with no permissions granted
 - **Hardening:** seeded fuzz tests, stress tests, CI on
   Linux/Windows/macOS, changelog and security policy
 - Zero dependencies; runs on Node.js
@@ -110,6 +114,9 @@ Node v24.22.1, linux/x64, median of 3 — full report in
 - [Language reference](docs/SPEC.md) — only what actually runs
 - [Benchmarks](docs/BENCHMARKS.md) — honest numbers, both engines
 - [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md)
+- [Playground](https://alzaki.alizain.indevs.in) — run Alzaki in the browser
+- Real-life examples in `examples/`: shop bill, student grades, expense
+  tracker, to-do list, word counter, password checker
 
 ## Author
 

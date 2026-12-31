@@ -83,6 +83,7 @@ run(source, {
 | 6. Developer ecosystem | Package manager (local registry), formatter, linter, LSP | **Done (v0.7.0)** |
 | 7. Production release | Fuzz + stress tests, CI matrix (Linux/Windows/macOS), changelog, security policy | **Done (v0.7.0)** |
 | 8. Completion | JIT tier, WASM/native numeric targets, parallel OS threads, hosted registry server, debugger breakpoints, comment-preserving formatter, curl-free HTTP | **Done (v0.8.0)** |
+| 9. Expansion | Bigger standard library (strings/arrays/math/maps/JSON/file helpers behind permission), real-life examples, VS Code extension (highlighting, snippets, LSP client), browser playground at alzaki.alizain.indevs.in | **Done (v0.9.0)** |
 
 ## Design rules
 
@@ -106,7 +107,7 @@ run(source, {
   shared mutable state; there is no shared-memory threading inside one
   program. Cooperative tasks (`spawn`) remain for in-program structure.
 - The hosted registry is a single-process reference server with token
-  publish auth; no accounts, billing or public website yet. Run it
+  publish auth; no accounts or billing yet. Run it
   behind HTTPS in production.
 - The debugger supports breakpoints, stepping and locals inspection in
   the terminal; no graphical/IDE debug adapter yet. The LSP covers

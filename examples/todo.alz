@@ -1,0 +1,24 @@
+// Real life: a tiny to-do list with priorities.
+// Run: alzaki run examples/todo.alz
+enum Priority { High, Medium, Low }
+struct Task { title: String, priority: Priority, done: Bool }
+
+let tasks = [
+  Task { title: "Nova client ko demo bhejna", priority: Priority.High, done: false },
+  Task { title: "Alzaki example likhna", priority: Priority.Medium, done: true },
+  Task { title: "Dost ko call karna", priority: Priority.Low, done: false },
+  Task { title: "Bill jama karana", priority: Priority.High, done: false }
+];
+
+fn label(p: Priority) -> String {
+  return match p {
+    Priority.High => "[URGENT]",
+    Priority.Medium => "[normal]",
+    Priority.Low => "[baad mein]"
+  };
+}
+
+let pending = filter(tasks, fn(t) { return t.done == false; });
+for t in pending { print(label(t.priority) + " " + t.title); }
+print(str(len(pending)) + " kaam baqi, " +
+  str(count(map(tasks, fn(t) { return t.done; }), true)) + " ho gaye");

@@ -1,0 +1,25 @@
+// Real life: student marks, average, grade and topper.
+// Run: alzaki run examples/student-grades.alz
+let students = [
+  { "name": "Ali", "marks": 92 },
+  { "name": "Fatima", "marks": 78 },
+  { "name": "Usman", "marks": 64 },
+  { "name": "Ayesha", "marks": 85 }
+];
+
+fn grade(marks: Number) -> String {
+  if (marks >= 90) { return "A+"; }
+  if (marks >= 80) { return "A"; }
+  if (marks >= 70) { return "B"; }
+  if (marks >= 60) { return "C"; }
+  return "F";
+}
+
+let ranked = sortBy(students, fn(s) { return 0 - s.marks; });
+for s in ranked {
+  print(padEnd(s.name, 8) + str(s.marks) + "  " + grade(s.marks));
+}
+let marks = map(students, fn(s) { return s.marks; });
+print("Average: " + str(round(avg(marks))));
+print("Passed: " + str(len(filter(students, fn(s) { return s.marks >= 60; }))));
+print("Topper: " + unwrap(first(ranked)).name);

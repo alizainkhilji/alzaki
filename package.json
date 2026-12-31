@@ -3,8 +3,8 @@
   "bin": {
     "alzaki": "src/cli.js"
   },
-  "description": "Alzaki \u2014 a smart, secure, AI-ready programming language. Structs, enums, pattern matching, generics, bytecode VM, JIT tier, WASM/native numeric targets, parallel threads, debugger, scoped permissions, hosted package registry and LSP.",
-  "homepage": "https://alizain.indevs.in",
+  "description": "Alzaki \u2014 a smart, secure, AI-ready programming language. Structs, enums, pattern matching, generics, bytecode VM, JIT tier, WASM/native numeric targets, parallel threads, debugger, scoped permissions, hosted package registry, LSP, VS Code extension and browser playground.",
+  "homepage": "https://alzaki.alizain.indevs.in",
   "license": "MIT",
   "main": "src/index.js",
   "name": "alzaki",
@@ -16,10 +16,11 @@
     "bench": "node benchmarks/bench.js",
     "demo": "node src/cli.js run examples/fib.alz",
     "start": "node src/cli.js repl",
-    "test": "node --test"
+    "test": "node --test",
+    "build:playground": "node scripts/build-playground.mjs"
   },
   "type": "module",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "keywords": [
     "programming-language",
     "compiler",

@@ -39,6 +39,57 @@ export const BUILTIN_SIGNATURES = {
   keys: { params: ["Map"], returns: genericType("Array", [S]) },
   values: { params: ["Map"], returns: "Array" },
   has: { params: ["Map", S], returns: B },
+  // Expansion (v0.9) standard library
+  repeat: { params: [S, N], returns: S },
+  padStart: { params: [S, N, S], returns: S, optional: 1 },
+  padEnd: { params: [S, N, S], returns: S, optional: 1 },
+  substring: { params: [S, N, N], returns: S, optional: 1 },
+  charAt: { params: [S, N], returns: genericType("Option", [S]) },
+  indexOf: { params: [ANY, ANY], returns: N },
+  capitalize: { params: [S], returns: S }, titleCase: { params: [S], returns: S },
+  trimStart: { params: [S], returns: S }, trimEnd: { params: [S], returns: S },
+  replaceFirst: { params: [S, S, S], returns: S },
+  lines: { params: [S], returns: genericType("Array", [S]) },
+  words: { params: [S], returns: genericType("Array", [S]) },
+  isBlank: { params: [S], returns: B },
+  countOccurrences: { params: [S, S], returns: N },
+  sum: { params: ["Array"], returns: N }, avg: { params: ["Array"], returns: N },
+  first: { params: ["Array"], returns: genericType("Option", [ANY]) },
+  last: { params: ["Array"], returns: genericType("Option", [ANY]) },
+  slice: { params: [ANY, N, N], returns: ANY, optional: 1 },
+  concat: { params: ["Array", "Array"], returns: "Array" },
+  unique: { params: ["Array"], returns: "Array" },
+  flatten: { params: ["Array"], returns: "Array" },
+  zip: { params: ["Array", "Array"], returns: "Array" },
+  enumerate: { params: ["Array"], returns: "Array" },
+  count: { params: ["Array", ANY], returns: N },
+  find: { params: ["Array", "Function"], returns: genericType("Option", [ANY]) },
+  any: { params: ["Array", "Function"], returns: B },
+  all: { params: ["Array", "Function"], returns: B },
+  take: { params: ["Array", N], returns: "Array" },
+  drop: { params: ["Array", N], returns: "Array" },
+  chunk: { params: ["Array", N], returns: "Array" },
+  sortBy: { params: ["Array", "Function"], returns: "Array" },
+  groupBy: { params: ["Array", "Function"], returns: "Map" },
+  clamp: { params: [N, N, N], returns: N },
+  sign: { params: [N], returns: N }, trunc: { params: [N], returns: N },
+  ln: { params: [N], returns: N }, log10: { params: [N], returns: N },
+  exp: { params: [N], returns: N },
+  sin: { params: [N], returns: N }, cos: { params: [N], returns: N },
+  tan: { params: [N], returns: N },
+  pi: { params: [], returns: N }, tau: { params: [], returns: N },
+  euler: { params: [], returns: N },
+  gcd: { params: [N, N], returns: N }, lcm: { params: [N, N], returns: N },
+  isEven: { params: [N], returns: B }, isOdd: { params: [N], returns: B },
+  factorial: { params: [N], returns: N },
+  percent: { params: [N, N], returns: N },
+  seededRandom: { params: [N], returns: N },
+  entries: { params: ["Map"], returns: "Array" },
+  merge: { params: ["Map", "Map"], returns: "Map" },
+  getOr: { params: ["Map", S, ANY], returns: ANY },
+  removeKey: { params: ["Map", S], returns: "Map" },
+  jsonPretty: { params: [ANY], returns: S },
+  jsonGet: { params: [ANY, S], returns: genericType("Option", [ANY]) },
   // Option / Result constructors (special-cased for generic inference)
   Some: { params: [ANY], returns: genericType("Option", [ANY]) },
   Ok: { params: [ANY], returns: genericType("Result", [ANY, ANY]) },
@@ -70,6 +121,9 @@ export const BUILTIN_SIGNATURES = {
   readFile: { params: [S], returns: genericType("Result", [S, S]), permission: "filesystem" },
   writeFile: { params: [S, S], returns: genericType("Result", ["Null", S]), permission: "filesystem" },
   listDir: { params: [S], returns: genericType("Result", [genericType("Array", [S]), S]), permission: "filesystem" },
+  fileExists: { params: [S], returns: genericType("Result", [B, S]), permission: "filesystem" },
+  appendFile: { params: [S, S], returns: genericType("Result", ["Null", S]), permission: "filesystem" },
+  deleteFile: { params: [S], returns: genericType("Result", ["Null", S]), permission: "filesystem" },
   fetch: { params: [S], returns: genericType("Result", [S, S]), permission: "network" },
   httpGet: { params: [S], returns: genericType("Result", [S, S]), permission: "network" },
   exec: { params: [S], returns: genericType("Result", [S, S]), permission: "system" },
@@ -94,7 +148,7 @@ export function checkProgram(program, known = {}, registry = createTypeRegistry(
   for (const [name, sig] of Object.entries(BUILTIN_SIGNATURES)) {
     global.define(name, {
       type: fnType(sig.params, sig.returns),
-      mutable: false, builtin: true, variadic: !!sig.variadic,
+      mutable: false, builtin: true, variadic: !!sig.variadic, optional: sig.optional ?? 0,
     });
   }
   global.define("None", { type: genericType("Option", [ANY]), mutable: false, builtin: true });
@@ -427,11 +481,17 @@ function checkExpression(node, scope, fnContext, ctx) {
       if (calleeType?.kind !== "function") {
         fail("A3006", `Type mismatch: ${typeName(calleeType)} is not callable`, node.callee);
       }
-      const variadic = node.callee.kind === "variable" &&
-        scope.lookup(node.callee.name)?.variadic;
-      if (!variadic && argTypes.length !== calleeType.params.length) {
+      const calleeEntry = node.callee.kind === "variable"
+        ? scope.lookup(node.callee.name) : null;
+      const variadic = calleeEntry?.variadic;
+      const optional = calleeEntry?.optional ?? 0;
+      const minArgs = calleeType.params.length - optional;
+      if (!variadic && (argTypes.length < minArgs ||
+          argTypes.length > calleeType.params.length)) {
         fail("A3007",
-          `Wrong number of arguments: expected ${calleeType.params.length}, got ${argTypes.length}`, node);
+          `Wrong number of arguments: expected ${optional
+            ? `${minArgs}-${calleeType.params.length}`
+            : calleeType.params.length}, got ${argTypes.length}`, node);
       }
       const typeParams = calleeType.typeParams ?? [];
       const bindings = {};

@@ -1,0 +1,19 @@
+// Real life: monthly expenses grouped by category, saved as JSON.
+// Run: alzaki run examples/expense-tracker.alz
+let expenses = [
+  { "item": "Bijli bill", "category": "Ghar", "amount": 4500 },
+  { "item": "Sabzi", "category": "Khana", "amount": 1200 },
+  { "item": "Petrol", "category": "Safar", "amount": 3000 },
+  { "item": "Doodh", "category": "Khana", "amount": 900 },
+  { "item": "Internet", "category": "Ghar", "amount": 2500 }
+];
+
+let grouped = groupBy(expenses, fn(e) { return e.category; });
+for pair in entries(grouped) {
+  let total = sum(map(pair[1], fn(e) { return e.amount; }));
+  print(padEnd(pair[0], 8) + str(total));
+}
+let grand = sum(map(expenses, fn(e) { return e.amount; }));
+print("Kul kharcha: " + str(grand));
+print("Budget 15000 ka " + str(round(percent(grand, 15000))) + "% kharch hua");
+print(jsonPretty({ "total": grand, "categories": keys(grouped) }));

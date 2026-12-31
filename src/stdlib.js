@@ -4,7 +4,8 @@
 import { fail } from "./errors.js";
 import { runtimeType, display, deepEqual } from "./types.js";
 import {
-  secureReadFile, secureWriteFile, secureListDir, secureHttpGet, secureExec, secureEnv,
+  secureReadFile, secureWriteFile, secureAppendFile, secureDeleteFile,
+  secureFileExists, secureListDir, secureHttpGet, secureExec, secureEnv,
 } from "./security.js";
 import { runInThreadSync } from "./parallel.js";
 
@@ -97,6 +98,179 @@ export function createBuiltins(ctx, helpers) {
     values: m => Object.values(m ?? {}),
     has: (m, k) => !!m && Object.prototype.hasOwnProperty.call(m, k),
 
+    // ---- Expansion (v0.9): strings ----
+    repeat: (s, n) => {
+      needString(s, "repeat"); needNumber(n, "repeat");
+      if (!Number.isInteger(n) || n < 0) fail("A4004", "repeat count must be a whole number >= 0", {});
+      return helpers.guardString(s.repeat(n));
+    },
+    padStart: (s, n, pad) => helpers.guardString(
+      needString(s, "padStart").padStart(needNumber(n, "padStart"),
+        pad === undefined ? " " : needString(pad, "padStart"))),
+    padEnd: (s, n, pad) => helpers.guardString(
+      needString(s, "padEnd").padEnd(needNumber(n, "padEnd"),
+        pad === undefined ? " " : needString(pad, "padEnd"))),
+    substring: (s, start, end) => needString(s, "substring")
+      .slice(needNumber(start, "substring"),
+        end === undefined ? undefined : needNumber(end, "substring")),
+    charAt: (s, i) => {
+      needString(s, "charAt"); needNumber(i, "charAt");
+      return i >= 0 && i < s.length ? some(s[i]) : none();
+    },
+    indexOf: (a, v) => {
+      if (typeof a === "string") return a.indexOf(needString(v, "indexOf"));
+      return needArray(a, "indexOf").findIndex(x => deepEqual(x, v));
+    },
+    capitalize: s => {
+      needString(s, "capitalize");
+      return s.length ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s;
+    },
+    titleCase: s => needString(s, "titleCase").toLowerCase()
+      .replace(/(^|\s)(\S)/g, (_, p, c) => p + c.toUpperCase()),
+    trimStart: s => needString(s, "trimStart").trimStart(),
+    trimEnd: s => needString(s, "trimEnd").trimEnd(),
+    replaceFirst: (s, from, to) => needString(s, "replaceFirst")
+      .replace(needString(from, "replaceFirst"), needString(to, "replaceFirst")),
+    lines: s => helpers.guardArray(needString(s, "lines").split(/\r?\n/)),
+    words: s => helpers.guardArray(
+      needString(s, "words").trim().split(/\s+/).filter(w => w.length)),
+    isBlank: s => needString(s, "isBlank").trim().length === 0,
+    countOccurrences: (s, part) => {
+      needString(s, "countOccurrences"); needString(part, "countOccurrences");
+      if (!part.length) fail("A4004", "countOccurrences part cannot be empty", {});
+      return s.split(part).length - 1;
+    },
+
+    // ---- Expansion (v0.9): arrays ----
+    sum: a => needArray(a, "sum").reduce((t, v) => t + needNumber(v, "sum"), 0),
+    avg: a => {
+      needArray(a, "avg");
+      if (!a.length) fail("A4004", "avg of an empty array", {},
+        "Check len(items) before averaging");
+      return a.reduce((t, v) => t + needNumber(v, "avg"), 0) / a.length;
+    },
+    first: a => { needArray(a, "first"); return a.length ? some(a[0]) : none(); },
+    last: a => { needArray(a, "last"); return a.length ? some(a[a.length - 1]) : none(); },
+    slice: (a, start, end) => helpers.guardArray(
+      (Array.isArray(a) ? a : needString(a, "slice"))
+        .slice(needNumber(start, "slice"),
+          end === undefined ? undefined : needNumber(end, "slice"))),
+    concat: (a, b) => helpers.guardArray(
+      [...needArray(a, "concat"), ...needArray(b, "concat")]),
+    unique: a => helpers.guardArray(needArray(a, "unique")
+      .filter((v, i) => a.findIndex(x => deepEqual(x, v)) === i)),
+    flatten: a => helpers.guardArray(needArray(a, "flatten")
+      .flatMap(v => Array.isArray(v) ? v : [v])),
+    zip: (a, b) => helpers.guardArray(
+      needArray(a, "zip").slice(0, needArray(b, "zip").length)
+        .map((v, i) => [v, b[i]])),
+    enumerate: a => helpers.guardArray(needArray(a, "enumerate").map((v, i) => [i, v])),
+    count: (a, v) => needArray(a, "count").filter(x => deepEqual(x, v)).length,
+    find: (a, fn) => {
+      const hit = needArray(a, "find")
+        .find(v => helpers.truthy(helpers.callValue(fn, [v], null)));
+      return hit === undefined ? none() : some(hit);
+    },
+    any: (a, fn) => needArray(a, "any")
+      .some(v => helpers.truthy(helpers.callValue(fn, [v], null))),
+    all: (a, fn) => needArray(a, "all")
+      .every(v => helpers.truthy(helpers.callValue(fn, [v], null))),
+    take: (a, n) => helpers.guardArray(
+      needArray(a, "take").slice(0, Math.max(0, needNumber(n, "take")))),
+    drop: (a, n) => helpers.guardArray(
+      needArray(a, "drop").slice(Math.max(0, needNumber(n, "drop")))),
+    chunk: (a, size) => {
+      needArray(a, "chunk"); needNumber(size, "chunk");
+      if (!Number.isInteger(size) || size < 1) {
+        fail("A4004", "chunk size must be a whole number >= 1", {});
+      }
+      const out = [];
+      for (let i = 0; i < a.length; i += size) out.push(a.slice(i, i + size));
+      return helpers.guardArray(out);
+    },
+    sortBy: (a, fn) => helpers.guardArray([...needArray(a, "sortBy")]
+      .map(v => [helpers.callValue(fn, [v], null), v])
+      .sort((x, y) => typeof x[0] === "number" && typeof y[0] === "number"
+        ? x[0] - y[0]
+        : String(x[0]) < String(y[0]) ? -1 : String(x[0]) > String(y[0]) ? 1 : 0)
+      .map(pair => pair[1])),
+    groupBy: (a, fn) => {
+      const out = {};
+      for (const v of needArray(a, "groupBy")) {
+        const key = String(helpers.callValue(fn, [v], null));
+        (out[key] ??= []).push(v);
+      }
+      return out;
+    },
+
+    // ---- Expansion (v0.9): math ----
+    clamp: (v, lo, hi) => Math.min(needNumber(hi, "clamp"),
+      Math.max(needNumber(lo, "clamp"), needNumber(v, "clamp"))),
+    sign: v => Math.sign(needNumber(v, "sign")),
+    trunc: v => Math.trunc(needNumber(v, "trunc")),
+    ln: v => Math.log(needNumber(v, "ln")),
+    log10: v => Math.log10(needNumber(v, "log10")),
+    exp: v => Math.exp(needNumber(v, "exp")),
+    sin: v => Math.sin(needNumber(v, "sin")),
+    cos: v => Math.cos(needNumber(v, "cos")),
+    tan: v => Math.tan(needNumber(v, "tan")),
+    pi: () => Math.PI,
+    tau: () => Math.PI * 2,
+    euler: () => Math.E,
+    gcd: (a, b) => {
+      let x = Math.abs(Math.trunc(needNumber(a, "gcd")));
+      let y = Math.abs(Math.trunc(needNumber(b, "gcd")));
+      while (y) { [x, y] = [y, x % y]; }
+      return x;
+    },
+    lcm: (a, b) => {
+      const x = Math.trunc(needNumber(a, "lcm")), y = Math.trunc(needNumber(b, "lcm"));
+      if (!x || !y) return 0;
+      let p = Math.abs(x), q = Math.abs(y);
+      while (q) { [p, q] = [q, p % q]; }
+      return Math.abs(x * y) / p;
+    },
+    isEven: v => Number.isInteger(needNumber(v, "isEven")) && v % 2 === 0,
+    isOdd: v => Number.isInteger(needNumber(v, "isOdd")) && Math.abs(v % 2) === 1,
+    factorial: v => {
+      needNumber(v, "factorial");
+      if (!Number.isInteger(v) || v < 0 || v > 170) {
+        fail("A4004", "factorial expects a whole number from 0 to 170", {});
+      }
+      let out = 1;
+      for (let i = 2; i <= v; i++) out *= i;
+      return out;
+    },
+    percent: (part, whole) => {
+      needNumber(part, "percent"); needNumber(whole, "percent");
+      if (!whole) fail("A4004", "percent whole cannot be 0", {});
+      return part / whole * 100;
+    },
+    // Deterministic seeded random so programs and tests stay reproducible.
+    seededRandom: seed => {
+      let state = Math.trunc(needNumber(seed, "seededRandom")) >>> 0 || 1;
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return state / 4294967296;
+    },
+
+    // ---- Expansion (v0.9): maps + JSON ----
+    entries: m => helpers.guardArray(Object.entries(m ?? {}).map(([k, v]) => [k, v])),
+    merge: (a, b) => ({ ...(a ?? {}), ...(b ?? {}) }),
+    getOr: (m, k, fallback) =>
+      m && Object.prototype.hasOwnProperty.call(m, k) ? m[k] : fallback,
+    removeKey: (m, k) => {
+      const out = { ...(m ?? {}) };
+      delete out[k];
+      return out;
+    },
+    jsonPretty: v => helpers.guardString(JSON.stringify(toPlain(v), null, 2)),
+    jsonGet: (v, key) => {
+      const plain = toPlain(v);
+      if (plain && typeof plain === "object" &&
+          Object.prototype.hasOwnProperty.call(plain, key)) return some(plain[key]);
+      return none();
+    },
+
     Some: v => some(v),
     Ok: v => ok(v),
     Err: v => err(v),
@@ -177,7 +351,13 @@ export function createBuiltins(ctx, helpers) {
     sleep: ms => {
       needNumber(ms, "sleep");
       const capped = Math.min(Math.max(ms, 0), 5000);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, capped);
+      try {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, capped);
+      } catch {
+        // Browser main thread forbids Atomics.wait; bounded busy wait.
+        const until = Date.now() + capped;
+        while (Date.now() < until) { /* capped at 5s */ }
+      }
       return null;
     },
 
@@ -198,6 +378,13 @@ export function createBuiltins(ctx, helpers) {
       secureWriteFile(ctx.security, needString(path, "writeFile"),
         needString(content, "writeFile"), null)),
     listDir: wrapResult(path => secureListDir(ctx.security, needString(path, "listDir"), null)),
+    fileExists: wrapResult(path =>
+      secureFileExists(ctx.security, needString(path, "fileExists"), null)),
+    appendFile: wrapResult((path, content) =>
+      secureAppendFile(ctx.security, needString(path, "appendFile"),
+        needString(content, "appendFile"), null)),
+    deleteFile: wrapResult(path =>
+      secureDeleteFile(ctx.security, needString(path, "deleteFile"), null)),
     fetch: wrapResult(url => helpers.guardString(
       secureHttpGet(ctx.security, needString(url, "fetch"), null))),
     httpGet: wrapResult(url => helpers.guardString(

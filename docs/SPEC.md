@@ -132,7 +132,7 @@ The manifest declares needs; the host must approve
 (`alzaki run file.alz --approve-manifest`) or grant scoped permissions
 (`--allow-read=<dir>`, `--allow-write=<dir>`, `--allow-net=<host>`,
 `--allow-command=<name>`). Without a grant, capability calls are refused.
-`readFile`/`writeFile`/`listDir`/`httpGet`/`exec` return `Result`.
+`readFile`/`writeFile`/`appendFile`/`deleteFile`/`fileExists`/`listDir`/`httpGet`/`exec` return `Result`.
 
 Resource limits bound steps, loop iterations, call depth, output lines,
 string and array sizes.
@@ -140,13 +140,21 @@ string and array sizes.
 ## Standard library
 
 Collections: `len push pop range map filter reduce sort reverse join split
-contains keys values has`. Strings: `upper lower trim startsWith endsWith
-replace str num`. Math: `abs floor ceil round sqrt pow min max`.
-Option/Result: `Some Ok Err unwrap unwrapOr isSome isNone isOk isErr`.
-JSON: `jsonParse jsonStringify`. Date: `now dateParts formatDate`.
-Regex: `regexTest regexReplace regexFind`. Testing: `assert assertEqual
-log`. Tasks/threads: `spawn channel send recv sleep threadRun`.
-Capability-gated: `readFile writeFile listDir fetch httpGet exec env`.
+contains keys values has sum avg first last slice concat unique flatten zip
+enumerate count find any all take drop chunk sortBy groupBy`.
+Strings: `upper lower trim trimStart trimEnd startsWith endsWith replace
+replaceFirst repeat padStart padEnd substring charAt indexOf capitalize
+titleCase lines words isBlank countOccurrences str num`.
+Math: `abs floor ceil round sqrt pow min max clamp sign trunc ln log10 exp
+sin cos tan pi tau euler gcd lcm isEven isOdd factorial percent
+seededRandom`. Maps: `entries merge getOr removeKey` (map index access
+returns `Option`). Option/Result: `Some Ok Err unwrap unwrapOr isSome
+isNone isOk isErr`. JSON: `jsonParse jsonStringify jsonPretty jsonGet`.
+Date: `now dateParts formatDate`. Regex: `regexTest regexReplace
+regexFind`. Testing: `assert assertEqual log`. Tasks/threads: `spawn
+channel send recv sleep threadRun`. Capability-gated (denied by default,
+scoped grant required): `readFile writeFile appendFile deleteFile
+fileExists listDir fetch httpGet exec env`.
 
 ## Engines
 

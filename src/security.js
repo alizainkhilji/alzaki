@@ -4,7 +4,10 @@
 // the host grants a *scoped* permission — specific directories for files,
 // specific hosts for network, specific commands for system. A broad level
 // ("read") without a scope is refused, never silently widened.
-import { readFileSync, writeFileSync, readdirSync, existsSync, realpathSync, statSync } from "node:fs";
+import {
+  readFileSync, writeFileSync, appendFileSync, unlinkSync, readdirSync,
+  existsSync, realpathSync, statSync,
+} from "node:fs";
 import { resolve, sep, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
@@ -137,6 +140,47 @@ export function secureWriteFile(security, path, content, node) {
     fail("A6004", `Permission denied: '${path}' is outside the granted write folder(s)`, node ?? {});
   }
   writeFileSync(target, content, "utf8");
+  return null;
+}
+function readTarget(security, path, node) {
+  const level = security.permissions.filesystem;
+  if (level === "none") denied("filesystem", node);
+  if (!security.allowedDirs.read.length) {
+    unscoped("filesystem", level, node, "Grant allowedDirs.read (CLI: --allow-read=<dir>)");
+  }
+  const target = resolveInside(security.allowedDirs.read, path, security.baseDir);
+  if (!target) {
+    fail("A6004", `Permission denied: '${path}' is outside the granted read folder(s)`,
+      node ?? {}, "Alzaki programs can only read inside folders the host granted");
+  }
+  return target;
+}
+function writeTarget(security, path, node) {
+  const level = security.permissions.filesystem;
+  if (level === "none" || level === "read") denied("filesystem", node);
+  if (!security.allowedDirs.write.length) {
+    unscoped("filesystem", level, node, "Grant allowedDirs.write (CLI: --allow-write=<dir>)");
+  }
+  const target = resolveInside(security.allowedDirs.write, path, security.baseDir);
+  if (!target) {
+    fail("A6004", `Permission denied: '${path}' is outside the granted write folder(s)`, node ?? {});
+  }
+  return target;
+}
+export function secureFileExists(security, path, node) {
+  return existsSync(readTarget(security, path, node));
+}
+export function secureAppendFile(security, path, content, node) {
+  appendFileSync(writeTarget(security, path, node), content, "utf8");
+  return null;
+}
+export function secureDeleteFile(security, path, node) {
+  const target = writeTarget(security, path, node);
+  if (!statSync(target).isFile()) {
+    fail("A6004", `Permission denied: '${path}' is not a file`, node ?? {},
+      "deleteFile only removes files inside the granted write folder");
+  }
+  unlinkSync(target);
   return null;
 }
 export function secureListDir(security, path, node) {
