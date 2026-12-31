@@ -3,7 +3,7 @@
   "bin": {
     "alzaki": "src/cli.js"
   },
-  "description": "Alzaki \u2014 a smart, secure, AI-ready programming language. Structs, enums, pattern matching, generics, bytecode VM, scoped permissions, async tasks, package manager and LSP.",
+  "description": "Alzaki \u2014 a smart, secure, AI-ready programming language. Structs, enums, pattern matching, generics, bytecode VM, JIT tier, WASM/native numeric targets, parallel threads, debugger, scoped permissions, hosted package registry and LSP.",
   "homepage": "https://alizain.indevs.in",
   "license": "MIT",
   "main": "src/index.js",
@@ -19,7 +19,7 @@
     "test": "node --test"
   },
   "type": "module",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "keywords": [
     "programming-language",
     "compiler",

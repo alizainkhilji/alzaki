@@ -6,6 +6,7 @@ import { runtimeType, display, deepEqual } from "./types.js";
 import {
   secureReadFile, secureWriteFile, secureListDir, secureHttpGet, secureExec, secureEnv,
 } from "./security.js";
+import { runInThreadSync } from "./parallel.js";
 
 export const some = value => ({ __option: true, some: true, value });
 export const none = () => ({ __option: true, some: false, value: null });
@@ -178,6 +179,16 @@ export function createBuiltins(ctx, helpers) {
       const capped = Math.min(Math.max(ms, 0), 5000);
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, capped);
       return null;
+    },
+
+    // Real parallel OS thread: runs Alzaki source in a worker thread with
+    // its own secure-by-default permissions, returns its printed output
+    // joined by newlines. No shared mutable state between threads.
+    threadRun: source => {
+      const msg = runInThreadSync(needString(source, "threadRun"), {
+        limits: ctx.limits, baseDir: ctx.baseDir,
+      });
+      return msg.outputs.join("\n");
     },
 
     // Capability-gated: security engine decides, default is denied.

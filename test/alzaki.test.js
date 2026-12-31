@@ -152,7 +152,7 @@ test("CLI --help, --version, check and run work", () => {
   assert.match(help.stdout, /alzaki run/);
 
   const version = spawnSync(process.execPath, [cli, "--version"], { encoding: "utf8" });
-  assert.match(version.stdout, /alzaki 0\.7\.0/);
+  assert.match(version.stdout, /alzaki 0\.8\.0/);
 
   const typed = new URL("../examples/typed.alz", import.meta.url).pathname;
   const checked = spawnSync(process.execPath, [cli, "check", typed], { encoding: "utf8" });

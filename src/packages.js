@@ -1,8 +1,9 @@
 // Alzaki package manager (Phase 6) with integrity verification (Phase 4).
 //
 // Packages live in a local registry directory (ALZAKI_REGISTRY or
-// ~/.alzaki/registry). There is no hosted registry yet — that is stated
-// plainly rather than faked. Every installed package is recorded in
+// ~/.alzaki/registry), or on a hosted registry server (src/registry-server.js,
+// `alzaki registry serve`) via publishRemote/addRemote. Every installed
+// package is recorded in
 // alzaki.lock with a SHA-256 integrity hash, verified on install and on
 // demand; packages may also carry an Ed25519 signature over the hash.
 import {
@@ -12,6 +13,7 @@ import {
 import { join, resolve, basename, dirname } from "node:path";
 import { homedir } from "node:os";
 import { fail } from "./errors.js";
+import { syncHttpRequest } from "./http-sync.js";
 import { integrityOf, signIntegrity, verifyIntegrity, generateSigningKeys } from "./security.js";
 
 export function registryDir() {
@@ -90,7 +92,7 @@ export function addPackage(projectDir, spec) {
     record = findInRegistry(name, version);
     if (!record) {
       fail("A8004", `Package '${spec}' not found in the local registry (${registryDir()})`, {},
-        "Alzaki has no hosted registry yet; publish locally or add a folder path");
+        "Publish locally, add a folder path, or use a hosted registry: alzaki add <name> --registry <url>");
     }
   }
   installRecord(projectDir, record);
@@ -160,3 +162,59 @@ export function verifyInstalled(projectDir) {
 }
 
 export { generateSigningKeys };
+
+
+// ---- Hosted registry client (sync HTTP, curl-free) ----
+function registryRequest(method, registryUrl, path, body) {
+  const headers = { "content-type": "application/json" };
+  if (process.env.ALZAKI_REGISTRY_TOKEN)
+    headers.authorization = `Bearer ${process.env.ALZAKI_REGISTRY_TOKEN}`;
+  const host = new URL(registryUrl).hostname;
+  let result;
+  try {
+    result = syncHttpRequest(method, `${registryUrl.replace(/\/$/, "")}${path}`,
+      { allowedHosts: [host], body: body ? JSON.stringify(body) : "", headers });
+  } catch (e) {
+    fail("A8007", `Registry request failed: ${e.message}`, {});
+  }
+  let parsed = null;
+  try { parsed = JSON.parse(result.body); } catch { /* keep null */ }
+  if (result.status >= 400)
+    fail("A8007", `Registry error ${result.status}: ${parsed?.error ?? result.body}`, {});
+  return parsed;
+}
+
+export function publishRemote(dir, registryUrl, options = {}) {
+  const manifest = readJson(join(dir, "alzaki.json"));
+  if (!manifest?.name || !manifest?.version) {
+    fail("A8002", "alzaki.json with name and version is required to publish", {});
+  }
+  const files = collectFiles(dir);
+  const integrity = integrityOf(files);
+  const record = { name: manifest.name, version: manifest.version, integrity, files };
+  if (options.privateKey) {
+    record.signature = signIntegrity(integrity, options.privateKey);
+    record.publicKey = options.publicKey ?? null;
+  }
+  const result = registryRequest("PUT", registryUrl,
+    `/packages/${encodeURIComponent(record.name)}/${encodeURIComponent(record.version)}`, record);
+  return { ...result, registry: registryUrl };
+}
+
+export function addRemote(projectDir, spec, registryUrl) {
+  const manifestPath = join(projectDir, "alzaki.json");
+  const manifest = readJson(manifestPath);
+  if (!manifest) fail("A8003", "No alzaki.json here — run: alzaki init", {});
+  const [name, requested] = spec.split("@");
+  let version = requested;
+  if (!version) {
+    const info = registryRequest("GET", registryUrl, `/packages/${encodeURIComponent(name)}`);
+    version = info.latest;
+  }
+  const record = registryRequest("GET", registryUrl,
+    `/packages/${encodeURIComponent(name)}/${encodeURIComponent(version)}`);
+  installRecord(projectDir, record); // integrity + signature verified here
+  manifest.dependencies[record.name] = record.version;
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  return record;
+}

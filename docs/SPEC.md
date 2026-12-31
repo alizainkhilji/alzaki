@@ -112,7 +112,10 @@ print(recv(ch));   // Some(salaam)
 ```
 
 Tasks are **cooperative**: they run when awaited (unawaited spawned tasks
-are drained at program end). This is structure, not parallel threads.
+are drained at program end). For real parallelism, `threadRun(source)`
+runs Alzaki source in a separate OS thread (secure by default, no shared
+mutable state) and returns its printed output; `alzaki parallel a.alz b.alz`
+runs whole programs in parallel threads.
 
 ## Permissions (secure by default)
 
@@ -142,20 +145,26 @@ replace str num`. Math: `abs floor ceil round sqrt pow min max`.
 Option/Result: `Some Ok Err unwrap unwrapOr isSome isNone isOk isErr`.
 JSON: `jsonParse jsonStringify`. Date: `now dateParts formatDate`.
 Regex: `regexTest regexReplace regexFind`. Testing: `assert assertEqual
-log`. Tasks: `spawn channel send recv sleep`.
+log`. Tasks/threads: `spawn channel send recv sleep threadRun`.
 Capability-gated: `readFile writeFile listDir fetch httpGet exec env`.
 
 ## Engines
 
-Two engines, same semantics, tested for identical output:
+Engines, same semantics, tested for identical output:
 
 - Tree-walking interpreter (default)
 - Bytecode VM: `alzaki run file.alz --vm`, disassembly via `alzaki dis`
+- JIT tier: `alzaki run file.alz --jit` (runtime JS compilation via the
+  host engine's JIT; VM fallback outside its subset)
+- WebAssembly (numeric subset): `alzaki run file.alz --wasm`,
+  `alzaki build file.alz --wasm -o out.wasm`
+- Native (numeric subset, via C compiler):
+  `alzaki build file.alz --native -o program`
 
 ## CLI
 
 ```bash
-alzaki run <file.alz> [--vm] [--allow-read=<dir>] [--allow-net=<host>]
+alzaki run <file.alz> [--vm|--jit|--wasm] [--allow-read=<dir>] [--allow-net=<host>]
                       [--allow-command=<name>] [--approve-manifest]
 alzaki check <file.alz>     # type-check only
 alzaki dis <file.alz>       # bytecode disassembly
@@ -167,7 +176,12 @@ alzaki repl
 alzaki init [name]
 alzaki add <package|folder>
 alzaki install
-alzaki publish              # local registry (~/.alzaki/registry)
+alzaki publish [--registry URL]   # local or hosted registry
+alzaki add <name> --registry URL  # add from hosted registry
+alzaki registry serve [--port N]  # hosted registry server
+alzaki build <file.alz> --wasm|--native [-o out]
+alzaki debug <file.alz> --break=<line>[,<line>]
+alzaki parallel <file.alz>...     # parallel OS threads
 alzaki verify               # integrity check against alzaki.lock
 alzaki lsp                  # language server over stdio
 ```
@@ -177,4 +191,4 @@ alzaki lsp                  # language server over stdio
 Structured, stable codes, line and column, source underline, hint:
 `A1xxx` lexer, `A2xxx` parser, `A3xxx` type checker, `A4xxx` runtime,
 `A5xxx` resource limits, `A6xxx` permissions, `A7xxx` bytecode,
-`A8xxx` packages.
+`A8xxx` packages, `A9xxx` WASM/native targets.

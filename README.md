@@ -6,11 +6,12 @@ Named from **Al**i **Za**in **Khi**lji.
 Alzaki is readable, checks types before it runs, and is **secure by
 default**: a program gets no filesystem, network or system access unless
 the host grants a scoped permission. Every claim here is proven by the
-test suite (48 tests) and published benchmarks.
+test suite (57 tests) and published benchmarks.
 
 > Honest scope: Alzaki does not claim to be ahead of Python, JavaScript or
-> Rust — those took years. What is not done yet (JIT, WASM, parallel
-> threads, hosted registry, debugger) is listed plainly in the
+> Rust — those took years. The JIT tier uses the host engine's JIT, and
+> the WASM/native targets cover the numeric subset; exact limits are
+> listed plainly in the
 > [blueprint](docs/BLUEPRINT.md#what-is-not-done-yet-honest-list).
 
 ## Quick start
@@ -18,8 +19,14 @@ test suite (48 tests) and published benchmarks.
 ```bash
 alzaki run examples/shapes.alz    # structs, enums, pattern matching
 alzaki run examples/fib.alz --vm  # bytecode VM engine
+alzaki run examples/fib.alz --jit # JIT tier (runtime JS compilation)
+alzaki build examples/fib.alz --wasm   # WebAssembly (numeric subset)
+alzaki build examples/fib.alz --native # native executable via C compiler
+alzaki debug examples/fib.alz --break=3
+alzaki parallel a.alz b.alz       # parallel OS threads
+alzaki registry serve             # hosted package registry server
 alzaki check examples/typed.alz   # type-check only
-alzaki test                       # 48 tests
+alzaki test                       # 57 tests
 alzaki repl                       # interactive shell
 npm run bench                     # interpreter vs VM benchmarks
 ```
@@ -65,18 +72,22 @@ commands without a shell. Resource limits stop runaway programs cleanly.
 Installed packages are verified by SHA-256 integrity and optional Ed25519
 signatures. See [SECURITY.md](SECURITY.md).
 
-## What is included (v0.7.0, Phases 1-7)
+## What is included (v0.8.0, Phases 1-7 + completion)
 
 - **Language:** structs, enums, pattern matching, generics with inference,
   modules, `Option`/`Result` with `?`, gradual static type checker
 - **Compiler:** bytecode compiler (constant folding, dead branches) and
-  stack VM, tested for output identical to the interpreter
+  stack VM, tested for output identical to the interpreter; JIT tier
+  (runtime transpilation to JS, host-engine JIT, VM fallback); WASM and
+  native (via C) targets for the numeric subset
 - **Security:** scoped permissions enforced, permission manifests, verified
   packages, `alzaki audit` capability scanner
-- **Runtime:** async/await cooperative tasks, channels, standard library
-  (JSON, date/time, regex, collections, HTTP behind permission)
-- **Ecosystem:** formatter, linter, package manager with local registry and
-  lockfile, LSP server (diagnostics, hover, completion)
+- **Runtime:** async/await cooperative tasks, channels, real parallel OS
+  threads (`threadRun`, `alzaki parallel`), standard library
+  (JSON, date/time, regex, collections, curl-free HTTP behind permission)
+- **Ecosystem:** comment-preserving formatter, linter, debugger with
+  breakpoints/stepping/locals, package manager with local + hosted
+  registry and lockfile, LSP server (diagnostics, hover, completion)
 - **Hardening:** seeded fuzz tests, stress tests, CI on
   Linux/Windows/macOS, changelog and security policy
 - Zero dependencies; runs on Node.js
@@ -86,12 +97,12 @@ signatures. See [SECURITY.md](SECURITY.md).
 Node v24.22.1, linux/x64, median of 3 — full report in
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md). Reproduce with `npm run bench`.
 
-| Case | Interpreter | Bytecode VM | Speedup |
-|---|---|---|---|
-| fib(20) recursion | 306.5 ms | 98.8 ms | 3.10x |
-| loop sum 1..100000 | 287.3 ms | 96.6 ms | 2.97x |
-| array push + sum 10000 | 101.1 ms | 105.6 ms | 0.96x |
-| string concat 5000 | 16.3 ms | 9.9 ms | 1.65x |
+| Case | Interpreter | Bytecode VM | JIT tier | WASM |
+|---|---|---|---|---|
+| fib(20) recursion | 219.1 ms | 90.8 ms | 7.2 ms | 2.3 ms |
+| loop sum 1..100000 | 202.7 ms | 113.6 ms | 22.6 ms | 3.7 ms |
+| array push + sum 10000 | 90.0 ms | 93.8 ms | 5.0 ms | — |
+| string concat 5000 | 18.6 ms | 4.4 ms | 7.6 ms | — |
 
 ## Documentation
 

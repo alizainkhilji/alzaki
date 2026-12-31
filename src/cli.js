@@ -12,12 +12,20 @@ import { formatSource } from "./format.js";
 import { lintSource, auditSource } from "./lint.js";
 import {
   initProject, addPackage, installAll, publishPackage, verifyInstalled,
+  publishRemote, addRemote,
 } from "./packages.js";
+import { runJIT } from "./jit.js";
+import { compileToWasm, runWasm } from "./wasm.js";
+import { compileNative } from "./native.js";
+import { runParallel } from "./parallel.js";
+import { runDebug, DebugQuit } from "./debugger.js";
+import { startRegistryServer } from "./registry-server.js";
+import { readSync } from "node:fs";
 import { startLsp } from "./lsp.js";
 import { AlzakiError } from "./errors.js";
 import { startRepl } from "./repl.js";
 
-export const VERSION = "0.7.0";
+export const VERSION = "0.8.0";
 
 const HELP = `Alzaki ${VERSION} — a smart, secure, AI-ready programming language
 
@@ -33,13 +41,21 @@ Usage:
   alzaki init [name]                create alzaki.json + main.alz
   alzaki add <package|folder>       add a dependency (local registry)
   alzaki install                    install dependencies from alzaki.json
-  alzaki publish                    publish this package to the local registry
+  alzaki publish [--registry URL]   publish to local or hosted registry
+  alzaki add <name> --registry URL  add from a hosted registry
+  alzaki registry serve [--port N]  run a hosted package registry server
+  alzaki build <file.alz> --wasm [-o out.wasm]
+  alzaki build <file.alz> --native [-o out]
+  alzaki debug <file.alz> --break=<line>[,<line>]   debugger with breakpoints
+  alzaki parallel <file.alz>...     run programs in parallel OS threads
   alzaki verify                     verify installed packages against alzaki.lock
   alzaki lsp                        language server (stdio)
   alzaki --help | --version
 
 Run options:
   --vm                      run on the bytecode VM instead of the interpreter
+  --jit                     run on the JIT tier (runtime JS compilation)
+  --wasm                    run the numeric subset on WebAssembly
   --max-steps N             step limit
   --max-depth N             call-depth limit
   --allow-read=<dir>        grant read access inside one folder (repeatable)
@@ -68,11 +84,13 @@ function parseRunOptions(args, file) {
   const options = {
     limits: {}, permissions: {}, allowedDirs: { read: [], write: [] },
     allowedHosts: [], allowedCommands: [], baseDir: dirname(resolve(file)),
-    filename: file, vm: false,
+    filename: file, vm: false, jit: false, wasm: false,
   };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--vm") options.vm = true;
+    else if (arg === "--jit") options.jit = true;
+    else if (arg === "--wasm") options.wasm = true;
     else if (arg === "--max-steps") options.limits.maxSteps = Number(args[++i]);
     else if (arg === "--max-depth") options.limits.maxCallDepth = Number(args[++i]);
     else if (arg === "--approve-manifest") options.approveManifest = true;
@@ -130,7 +148,10 @@ export function main(argv = process.argv.slice(2)) {
   if (command === "add") {
     if (!rest[0]) { console.error("alzaki: add needs a package name or folder"); process.exit(1); }
     try {
-      const record = addPackage(process.cwd(), rest[0]);
+      const regIdx = rest.indexOf("--registry");
+      const record = regIdx >= 0
+        ? addRemote(process.cwd(), rest[0], rest[regIdx + 1])
+        : addPackage(process.cwd(), rest[0]);
       console.log(`Added ${record.name}@${record.version} (integrity verified, locked in alzaki.lock)`);
     } catch (error) { reportError(error); }
     return;
@@ -148,8 +169,11 @@ export function main(argv = process.argv.slice(2)) {
       const options = {};
       const keyPath = join(process.cwd(), ".alzaki-signing-key.pem");
       if (existsSync(keyPath)) options.privateKey = readFileSync(keyPath, "utf8");
-      const result = publishPackage(process.cwd(), options);
-      console.log(`Published ${result.name}@${result.version} to the local registry (${result.registry})`);
+      const regIdx = rest.indexOf("--registry");
+      const result = regIdx >= 0
+        ? publishRemote(process.cwd(), rest[regIdx + 1], options)
+        : publishPackage(process.cwd(), options);
+      console.log(`Published ${result.name}@${result.version} to ${regIdx >= 0 ? "hosted" : "local"} registry (${result.registry})`);
       console.log(`Integrity: ${result.integrity}`);
     } catch (error) { reportError(error); }
     return;
@@ -163,6 +187,81 @@ export function main(argv = process.argv.slice(2)) {
       if (!r.ok) failed = true;
     }
     if (failed) process.exit(1);
+    return;
+  }
+  if (command === "registry") {
+    if (rest[0] !== "serve") { console.error("alzaki: usage: alzaki registry serve [--port N]"); process.exit(1); }
+    const portIdx = rest.indexOf("--port");
+    startRegistryServer({ port: portIdx >= 0 ? Number(rest[portIdx + 1]) : undefined })
+      .then(({ port, dir }) => console.log(`Alzaki registry listening on http://localhost:${port} (storage: ${dir})`));
+    return;
+  }
+  if (command === "build") {
+    const file = rest[0];
+    if (!file) { console.error("alzaki: build needs a file"); process.exit(1); }
+    const source = readProgram(file);
+    const outIdx = rest.indexOf("-o");
+    try {
+      if (rest.includes("--wasm")) {
+        const out = outIdx >= 0 ? rest[outIdx + 1] : file.replace(/\.alz$/, "") + ".wasm";
+        writeFileSync(out, compileToWasm(source));
+        console.log(`Built ${out} (WebAssembly, numeric subset)`);
+      } else if (rest.includes("--native")) {
+        const out = outIdx >= 0 ? rest[outIdx + 1] : file.replace(/\.alz$/, "");
+        compileNative(source, out);
+        console.log(`Built ${out} (native executable via C compiler, numeric subset)`);
+      } else { console.error("alzaki: build needs --wasm or --native"); process.exit(1); }
+    } catch (error) { reportError(error, source, file); }
+    return;
+  }
+  if (command === "parallel") {
+    if (!rest.length) { console.error("alzaki: parallel needs at least one file"); process.exit(1); }
+    const sources = rest.map(f => readProgram(f));
+    runParallel(sources).then(results => {
+      results.forEach((r, i) => {
+        console.log(`== ${rest[i]} (thread ${r.threadId}) ==`);
+        r.outputs.forEach(line => console.log(line));
+      });
+    }).catch(e => { console.error(`alzaki: ${e.message}`); process.exit(1); });
+    return;
+  }
+  if (command === "debug") {
+    const file = rest[0];
+    if (!file) { console.error("alzaki: debug needs a file"); process.exit(1); }
+    const source = readProgram(file);
+    const breakArg = rest.find(a => a.startsWith("--break="));
+    const breakpoints = breakArg
+      ? breakArg.slice(8).split(",").map(Number).filter(n => n > 0) : [];
+    const lines = source.split("\n");
+    const readLine = () => {
+      const buf = Buffer.alloc(1024); let text = "";
+      while (true) {
+        const n = readSync(0, buf, 0, 1, null);
+        if (n === 0) return text;
+        const ch = buf.toString("utf8", 0, n);
+        if (ch === "\n") return text;
+        text += ch;
+      }
+    };
+    try {
+      const { pauses, aborted } = runDebug(source, {
+        breakpoints, baseDir: dirname(resolve(file)),
+        onPause: info => {
+          console.log(`\nBreakpoint hit at ${file}:${info.line}`);
+          console.log(`  ${info.line} | ${lines[info.line - 1] ?? ""}`);
+          console.log(`  locals: ${JSON.stringify(info.locals)}`);
+          while (true) {
+            process.stdout.write("(alzaki-debug) continue|step|locals|quit > ");
+            const cmd = readLine().trim().toLowerCase();
+            if (cmd === "locals" || cmd === "l") { console.log(JSON.stringify(info.locals, null, 2)); continue; }
+            if (cmd === "step" || cmd === "s") return "step";
+            if (cmd === "quit" || cmd === "q") return "quit";
+            return "continue";
+          }
+        },
+      });
+      console.log(aborted ? "Debugger quit." : `Program finished (${pauses.length} pause(s)).`);
+    } catch (error) { reportError(error, source, file); }
     return;
   }
   if (["run", "check", "dis", "fmt", "lint", "audit"].includes(command)) {
@@ -201,7 +300,10 @@ export function main(argv = process.argv.slice(2)) {
           : `${file}: no capability use found`);
       } else {
         const options = parseRunOptions(rest.slice(1), file);
-        if (options.vm) runVM(source, options);
+        if (options.wasm) {
+          runWasm(source, options).catch(e => reportError(e, source, file));
+        } else if (options.jit) runJIT(source, options);
+        else if (options.vm) runVM(source, options);
         else run(source, options);
       }
     } catch (error) { reportError(error, source, file); }

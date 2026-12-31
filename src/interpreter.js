@@ -63,6 +63,7 @@ export function makeContext(options = {}) {
     moduleResolver: options.moduleResolver ?? null,
     moduleCache: new Map(), moduleStack: [],
     baseDir: security.baseDir,
+    onStatement: options.onStatement ?? null,
     filename: options.filename ?? "<alzaki>",
     tasks: [],
   };
@@ -177,6 +178,7 @@ export function createGlobalEnv(ctx) {
   });
   for (const [k, v] of Object.entries(builtins)) env.define(k, v, false);
   env.define("None", none(), false);
+  env.__builtins = new Set([...Object.keys(builtins), "None"]);
   return env;
 }
 
@@ -259,8 +261,13 @@ function matchBindings(ctx, bindings, values, env) {
   return bindings.every((b, i) => matchPattern(ctx, b, values[i], env));
 }
 
+const STATEMENT_KINDS = new Set(["let", "assign", "expr", "print", "if",
+  "while", "for", "return", "break", "continue", "import", "struct", "enum"]);
 export function evaluate(node, env, ctx = makeContext()) {
   step(ctx, node);
+  if (ctx.onStatement && STATEMENT_KINDS.has(node.kind)) {
+    ctx.onStatement(node, env, ctx);
+  }
   switch (node.kind) {
     case "program":
     case "block": {

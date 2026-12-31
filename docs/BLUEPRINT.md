@@ -40,7 +40,8 @@ Alzaki source (.alz)
         |
    Optimizer        constant folding, dead branches  [Phase 3: done]
         |
-   Native / WASM    machine code, web embedding      [not done yet]
+   JIT tier         runtime JS compilation (host JIT) [v0.8.0: done]
+   Native / WASM    numeric subset via C / WASM binary [v0.8.0: done]
 ```
 
 ## Security model
@@ -81,6 +82,7 @@ run(source, {
 | 5. Advanced runtime | Async/await + cooperative tasks, channels, stdlib (JSON/date/regex/HTTP) | **Done (v0.7.0)** |
 | 6. Developer ecosystem | Package manager (local registry), formatter, linter, LSP | **Done (v0.7.0)** |
 | 7. Production release | Fuzz + stress tests, CI matrix (Linux/Windows/macOS), changelog, security policy | **Done (v0.7.0)** |
+| 8. Completion | JIT tier, WASM/native numeric targets, parallel OS threads, hosted registry server, debugger breakpoints, comment-preserving formatter, curl-free HTTP | **Done (v0.8.0)** |
 
 ## Design rules
 
@@ -93,13 +95,23 @@ run(source, {
 
 ## What is not done yet (honest list)
 
-- No JIT, no native code generation, no WebAssembly target.
-- Tasks are cooperative (run when awaited), not parallel OS threads.
-- The package registry is local (`~/.alzaki/registry` or `ALZAKI_REGISTRY`);
-  there is no hosted registry or website yet.
-- No debugger with breakpoints; the LSP covers diagnostics, hover and
-  completion, not rename/go-to-definition.
-- The formatter does not preserve comments.
-- HTTP GET uses the system `curl` when the host grants network access.
-- Cross-platform CI is configured; only Linux results are verified locally
-  until the GitHub Actions matrix reports back.
+- The JIT tier transpiles to JavaScript and uses the host engine's (V8)
+  JIT; Alzaki does not yet have its own machine-code JIT. Features
+  outside the transpiled subset (structs, enums, match, modules, async)
+  fall back to the bytecode VM automatically.
+- The WASM and native targets compile the numeric subset only (Number
+  arithmetic, functions, if/while, print). Native builds need a system
+  C compiler (cc/gcc/clang).
+- Parallel threads run whole programs in separate OS threads with no
+  shared mutable state; there is no shared-memory threading inside one
+  program. Cooperative tasks (`spawn`) remain for in-program structure.
+- The hosted registry is a single-process reference server with token
+  publish auth; no accounts, billing or public website yet. Run it
+  behind HTTPS in production.
+- The debugger supports breakpoints, stepping and locals inspection in
+  the terminal; no graphical/IDE debug adapter yet. The LSP covers
+  diagnostics, hover and completion, not rename/go-to-definition.
+- HTTP uses Node's built-in http/https (no curl); redirects are
+  re-checked against granted hosts.
+- Cross-platform CI is configured in `.github/workflows/test.yml`
+  (Linux/Windows/macOS); results are whatever GitHub Actions reports.

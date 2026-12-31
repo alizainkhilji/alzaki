@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.0 — Completion
+
+- **JIT tier** (`alzaki run --jit`, `JitTier` adaptive): runtime
+  transpilation to JavaScript compiled by the host engine's JIT, exact
+  interpreter semantics, automatic VM fallback outside the subset.
+- **WebAssembly target** (`alzaki build --wasm`, `alzaki run --wasm`):
+  real WASM binary for the numeric subset, validated and executed in tests.
+- **Native target** (`alzaki build --native`): Alzaki -> C -> machine code
+  via the system C compiler for the numeric subset.
+- **Parallel OS threads** (`threadRun`, `alzaki parallel`, `runParallel`):
+  worker_threads, secure-by-default per thread, no shared mutable state.
+- **Hosted package registry** (`alzaki registry serve`,
+  `publish/add --registry URL`): token-authenticated publish, immutable
+  versions, integrity verified on publish and install.
+- **Debugger** (`alzaki debug --break=<line>`): breakpoints, stepping,
+  locals inspection, quit.
+- **Formatter preserves comments** (standalone, trailing, block), still
+  idempotent.
+- **HTTP without curl**: Node built-in http/https, redirects re-checked
+  against granted hosts, bounded size/time.
+- CI workflow (`.github/workflows/test.yml`) for Linux/Windows/macOS.
+- 57 tests; benchmarks now cover interpreter, VM, JIT and WASM.
+
 ## 0.7.0 — Phases 2-7
 
 - **Phase 2, advanced language:** structs (including generic structs),

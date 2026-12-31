@@ -1,23 +1,24 @@
 # Alzaki Benchmarks
 
 Node v24.22.1, linux/x64, median of 3 runs, same machine and programs for
-both engines. Reproduce with `npm run bench`.
+every engine. Reproduce with `npm run bench`.
 
-| Case | Interpreter | Bytecode VM | Speedup | Result |
-|---|---|---|---|---|
-| fib(20) recursion | 306.5 ms | 98.8 ms | 3.10x | 6765 |
-| loop sum 1..100000 | 287.3 ms | 96.6 ms | 2.97x | 5000050000 |
-| array push + sum 10000 | 101.1 ms | 105.6 ms | 0.96x | 49995000 |
-| string concat 5000 | 16.3 ms | 9.9 ms | 1.65x | 5000 |
+| Case | Interpreter | Bytecode VM | JIT tier | WASM | Result |
+|---|---|---|---|---|---|
+| fib(20) recursion | 219.1 ms | 90.8 ms | 7.2 ms | 2.3 ms | 6765 |
+| loop sum 1..100000 | 202.7 ms | 113.6 ms | 22.6 ms | 3.7 ms | 5000050000 |
+| array push + sum 10000 | 90.0 ms | 93.8 ms | 5.0 ms | — (outside numeric subset) | 49995000 |
+| string concat 5000 | 18.6 ms | 4.4 ms | 7.6 ms | — (outside numeric subset) | 5000 |
 
 Honest notes:
 
-- The VM is about 3x faster on recursion and loops. On the array case it is
-  currently about even (builtin call overhead dominates); that is recorded,
-  not hidden.
-- Numbers move between runs and machines. The Phase 1 baseline recorded on
-  this machine was fib(20) 671.6 ms / loop 329.0 ms / array 187.3 ms /
-  string 96.7 ms (single run, tree-walking interpreter).
+- The JIT tier transpiles Alzaki to JavaScript at runtime and lets the
+  host engine (V8) JIT-compile it; it is not Alzaki's own machine-code
+  JIT. Features outside its subset fall back to the bytecode VM.
+- The WASM and native targets compile the numeric subset only.
+- Numbers move between runs and machines. Earlier baselines on this
+  machine: Phase 1 interpreter fib(20) 671.6 ms; v0.7.0 VM fib(20)
+  98.8 ms / loop 96.6 ms.
 - No claim is made against Python, JavaScript or Rust. Their runtimes took
   years of optimization; Alzaki publishes its own numbers and improves them
   phase by phase.

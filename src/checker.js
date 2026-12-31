@@ -65,6 +65,7 @@ export const BUILTIN_SIGNATURES = {
   send: { params: ["Channel", ANY], returns: "Null" },
   recv: { params: ["Channel"], returns: genericType("Option", [ANY]) },
   sleep: { params: [N], returns: "Null" },
+  threadRun: { params: [S], returns: S },
   // Capability-gated (Phase 4): denied unless the host grants permission.
   readFile: { params: [S], returns: genericType("Result", [S, S]), permission: "filesystem" },
   writeFile: { params: [S, S], returns: genericType("Result", ["Null", S]), permission: "filesystem" },

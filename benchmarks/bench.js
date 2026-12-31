@@ -1,7 +1,7 @@
 // Alzaki benchmarks: tree-walking interpreter vs bytecode VM, same machine,
 // same programs, median of 3 runs. Honest numbers — no claim against
 // Python/JavaScript/Rust, whose runtimes took years to optimize.
-import { run, runVM } from "../src/index.js";
+import { run, runVM, runJIT, runWasm } from "../src/index.js";
 
 const CASES = [
   ["fib(20) recursion", `
@@ -41,11 +41,23 @@ function median(fn, source) {
 }
 
 console.log(`Alzaki benchmarks — Node ${process.version}, ${process.platform}/${process.arch}, median of 3`);
-console.log(`${"case".padEnd(24)} ${"interpreter".padStart(12)} ${"bytecode VM".padStart(12)}  speedup  result`);
+console.log(`${"case".padEnd(24)} ${"interpreter".padStart(12)} ${"bytecode VM".padStart(12)} ${"JIT tier".padStart(12)}  result`);
 for (const [name, source] of CASES) {
   const interp = median(run, source);
   const vm = median(runVM, source);
+  const jit = median((s, o) => runJIT(s, o), source);
   console.log(
     `${name.padEnd(24)} ${interp.ms.toFixed(1).padStart(9)} ms ${vm.ms.toFixed(1).padStart(9)} ms` +
-    `  ${(interp.ms / vm.ms).toFixed(2)}x    ${vm.result}`);
+    ` ${jit.ms.toFixed(1).padStart(9)} ms    ${vm.result}`);
+}
+// WASM numeric subset (fib + loop only; arrays/strings are outside it).
+for (const [name, source] of CASES.slice(0, 2)) {
+  const times = [];
+  for (let i = 0; i < 3; i++) {
+    const start = performance.now();
+    await runWasm(source, { output: () => {} });
+    times.push(performance.now() - start);
+  }
+  times.sort((a, b) => a - b);
+  console.log(`${(name + " [wasm]").padEnd(24)} ${"".padStart(12)} ${"".padStart(12)} ${times[1].toFixed(1).padStart(9)} ms`);
 }

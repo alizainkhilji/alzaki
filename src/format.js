@@ -1,21 +1,42 @@
 // Alzaki formatter (Phase 6): AST -> canonical source.
-// Formatting is idempotent and preserves program meaning; comments are not
-// preserved (documented limitation).
-import { tokenize } from "./lexer.js";
+// Formatting is idempotent, preserves program meaning, and preserves
+// comments (standalone comments keep their place before the next
+// statement; trailing comments stay on their statement's line).
+import { tokenize, collectComments } from "./lexer.js";
 import { parse } from "./parser.js";
 import { typeName } from "./types.js";
 
 export function formatSource(source) {
-  return formatProgram(parse(tokenize(source)));
+  const program = parse(tokenize(source));
+  return formatProgram(program, collectComments(source));
 }
-export function formatProgram(program) {
-  return program.body.map(stmt => formatStatement(stmt, 0)).join("\n") + "\n";
+export function formatProgram(program, comments = []) {
+  const state = { comments: [...comments], index: 0 };
+  const parts = program.body.map(stmt => formatStatement(stmt, 0, state));
+  const rest = state.comments.slice(state.index).map(c => c.text);
+  return [...parts, ...rest].join("\n") + "\n";
+}
+function takeCommentsBefore(state, line, depth) {
+  if (!state) return [];
+  const out = [];
+  while (state.index < state.comments.length &&
+         state.comments[state.index].line < line) {
+    const c = state.comments[state.index++];
+    out.push(ind(depth) + c.text.split("\n").join("\n" + ind(depth)));
+  }
+  return out;
+}
+function takeTrailingComment(state, line) {
+  if (!state) return "";
+  const c = state.comments[state.index];
+  if (c && c.line === line) { state.index++; return "  " + c.text; }
+  return "";
 }
 const ind = n => "  ".repeat(n);
 
-function formatBlock(block, depth) {
+function formatBlock(block, depth, state) {
   if (!block.body.length) return "{}";
-  const inner = block.body.map(s => formatStatement(s, depth + 1)).join("\n");
+  const inner = block.body.map(s => formatStatement(s, depth + 1, state)).join("\n");
   return `{\n${inner}\n${ind(depth)}}`;
 }
 function typeParams(tp) { return tp?.length ? `<${tp.join(", ")}>` : ""; }
@@ -23,7 +44,13 @@ function params(ps) {
   return ps.map(p => p.type ? `${p.name}: ${typeName(p.type)}` : p.name).join(", ");
 }
 
-export function formatStatement(node, depth = 0) {
+export function formatStatement(node, depth = 0, state = null) {
+  const before = takeCommentsBefore(state, node.line ?? Infinity, depth);
+  const body = formatStatementInner(node, depth, state);
+  const trailing = takeTrailingComment(state, node.line);
+  return [...before, body + trailing].join("\n");
+}
+function formatStatementInner(node, depth = 0, state = null) {
   const pad = ind(depth);
   const exp = node.exported ? "export " : "";
   switch (node.kind) {
@@ -48,7 +75,7 @@ export function formatStatement(node, depth = 0) {
       }\n${pad}}`;
     case "let": {
       if (node.value.kind === "function" && !node.mutable) {
-        return `${pad}${exp}${formatFunction(node.value, node.name, depth)}`;
+        return `${pad}${exp}${formatFunction(node.value, node.name, depth, state)}`;
       }
       return `${pad}${exp}${node.mutable ? "let" : "const"} ${node.name}${
         node.type ? `: ${typeName(node.type)}` : ""} = ${formatExpression(node.value, depth)};`;
@@ -56,14 +83,14 @@ export function formatStatement(node, depth = 0) {
     case "assign":
       return `${pad}${formatExpression(node.target, depth)} = ${formatExpression(node.value, depth)};`;
     case "if": {
-      let out = `${pad}if (${formatExpression(node.cond, depth)}) ${formatBlock(node.thenBranch, depth)}`;
-      if (node.elseBranch) out += ` else ${formatBlock(node.elseBranch, depth)}`;
+      let out = `${pad}if (${formatExpression(node.cond, depth)}) ${formatBlock(node.thenBranch, depth, state)}`;
+      if (node.elseBranch) out += ` else ${formatBlock(node.elseBranch, depth, state)}`;
       return out;
     }
     case "while":
-      return `${pad}while (${formatExpression(node.cond, depth)}) ${formatBlock(node.body, depth)}`;
+      return `${pad}while (${formatExpression(node.cond, depth)}) ${formatBlock(node.body, depth, state)}`;
     case "for":
-      return `${pad}for ${node.name} in ${formatExpression(node.iterable, depth)} ${formatBlock(node.body, depth)}`;
+      return `${pad}for ${node.name} in ${formatExpression(node.iterable, depth)} ${formatBlock(node.body, depth, state)}`;
     case "break": case "continue": return `${pad}${node.kind};`;
     case "return":
       return `${pad}return${node.value ? ` ${formatExpression(node.value, depth)}` : ""};`;
@@ -72,17 +99,17 @@ export function formatStatement(node, depth = 0) {
     case "expr":
       return `${pad}${formatExpression(node.value, depth)};`;
     case "block":
-      return `${pad}${formatBlock(node, depth)}`;
+      return `${pad}${formatBlock(node, depth, state)}`;
     default:
       return `${pad}/* ${node.kind} */`;
   }
 }
 
-function formatFunction(fn, name, depth) {
+function formatFunction(fn, name, depth, state = null) {
   const head = `${fn.async ? "async " : ""}fn${name ? ` ${name}` : ""}${
     typeParams(fn.typeParams)}(${params(fn.params)})${
     fn.returnType ? ` -> ${typeName(fn.returnType)}` : ""}`;
-  return `${head} ${formatBlock(fn.body, depth)}`;
+  return `${head} ${formatBlock(fn.body, depth, state)}`;
 }
 
 const PRECEDENCE = { "||": 1, "&&": 2, "==": 3, "!=": 3, "<": 4, ">": 4,

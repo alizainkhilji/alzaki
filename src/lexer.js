@@ -91,3 +91,31 @@ export function tokenize(source) {
   tokens.push({ type: "eof", value: null, line, column });
   return tokens;
 }
+
+// Extract comments with positions, respecting string literals, so the
+// formatter can preserve them.
+export function collectComments(source) {
+  const comments = [];
+  let i = 0, line = 1, column = 1;
+  const adv = (n = 1) => { for (let k = 0; k < n; k++) {
+    if (source[i] === "\n") { line++; column = 1; } else column++; i++; } };
+  while (i < source.length) {
+    const c = source[i];
+    if (c === '"') { adv(); while (i < source.length && source[i] !== '"') {
+      if (source[i] === "\\") adv(2); else adv(); } if (i < source.length) adv(); continue; }
+    if (c === "/" && source[i + 1] === "/") {
+      const start = { line, column }; let text = "";
+      while (i < source.length && source[i] !== "\n") { text += source[i]; adv(); }
+      comments.push({ text: text.trimEnd(), ...start, endLine: line }); continue;
+    }
+    if (c === "/" && source[i + 1] === "*") {
+      const start = { line, column }; let text = "";
+      while (i < source.length && !(source[i] === "*" && source[i + 1] === "/")) {
+        text += source[i]; adv(); }
+      if (i < source.length) { text += "*/"; adv(2); }
+      comments.push({ text, ...start, endLine: line }); continue;
+    }
+    adv();
+  }
+  return comments;
+}

@@ -9,6 +9,7 @@ import { resolve, sep, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
 import { fail } from "./errors.js";
+import { syncHttpGet } from "./http-sync.js";
 
 export const DEFAULT_PERMISSIONS = Object.freeze({
   filesystem: "none", network: "none", system: "none",
@@ -170,19 +171,13 @@ export function secureHttpGet(security, url, node) {
     fail("A6004", `Permission denied: host '${parsed.hostname}' is not in the granted list`,
       node ?? {}, `Granted hosts: ${security.allowedHosts.join(", ")}`);
   }
-  // Synchronous fetch via curl (present on Linux/macOS/Windows 10+). The
-  // host grant above is what authorizes this; no shell is involved.
-  const result = spawnSync("curl",
-    ["-sS", "-L", "--max-time", "15", "--max-filesize", "1048576", url],
-    { encoding: "utf8", timeout: 20000, maxBuffer: 2 * 1024 * 1024 });
-  if (result.error) {
-    fail("A6006", `Network request failed: ${result.error.message}`, node ?? {},
-      "curl is required for httpGet on this platform");
+  // Curl-free: Node built-in http/https in a bounded child process.
+  // Redirects are re-checked against the granted hosts inside the helper.
+  try {
+    return syncHttpGet(url, security.allowedHosts);
+  } catch (e) {
+    fail("A6006", `Network request failed: ${e.message}`, node ?? {});
   }
-  if (result.status !== 0) {
-    fail("A6006", `Network request failed: ${(result.stderr || "").trim() || `curl exit ${result.status}`}`, node ?? {});
-  }
-  return result.stdout;
 }
 
 export function secureExec(security, commandLine, node) {
