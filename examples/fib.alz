@@ -1,0 +1,20 @@
+// Fibonacci with recursion and closures
+let fib = fn(n) {
+  if (n < 2) { return n; }
+  return fib(n - 1) + fib(n - 2);
+};
+print(fib(15));
+
+let makeCounter = fn(start) {
+  let count = start;
+  return fn() { count = count + 1; return count; };
+};
+let counter = makeCounter(10);
+print(counter());
+print(counter());
+
+let numbers = [5, 3, 8, 1];
+let total = 0;
+let i = 0;
+while (i < len(numbers)) { total = total + numbers[i]; i = i + 1; }
+print("total = " + str(total));

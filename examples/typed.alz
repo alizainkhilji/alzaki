@@ -1,0 +1,17 @@
+// Alzaki Phase 1: static types, checked before the program runs.
+// Try changing a Number below to a String and run: alzaki check examples/typed.alz
+
+fn calculate(a: Number, b: Number) -> Number {
+  return a + b;
+}
+
+const result: Number = calculate(20, 30);
+print(result);
+
+let greeting: String = "Assalam-o-Alaikum";
+print(greeting);
+
+fn isEven(n: Number) -> Bool {
+  return n % 2 == 0;
+}
+print(isEven(10));

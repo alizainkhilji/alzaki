@@ -1,17 +1,1 @@
-{
-  "name": "mini-language-interpreter",
-  "version": "1.0.0",
-  "description": "A complete tree-walking interpreter: lexer, recursive-descent parser, closures, control flow and REPL",
-  "type": "module",
-  "main": "src/index.js",
-  "bin": {
-    "mini": "src/repl.js"
-  },
-  "scripts": {
-    "test": "node --test",
-    "start": "node src/repl.js",
-    "demo": "node examples/run.js"
-  },
-  "license": "MIT",
-  "author": "Ali Zain"
-}
+{"author":"Ali Zain Khilji","bin":{"alzaki":"src/cli.js"},"description":"Alzaki — a smart, secure, AI-ready programming language. Phase 1: lexer, parser, static type checker, secure sandboxed runtime and CLI.","homepage":"https://alizain.indevs.in","license":"MIT","main":"src/index.js","name":"alzaki","repository":{"type":"git","url":"https://github.com/alizainkhilji/mini-language-interpreter"},"scripts":{"bench":"node benchmarks/bench.js","demo":"node src/cli.js run examples/fib.alz","start":"node src/cli.js repl","test":"node --test"},"type":"module","version":"0.1.0"}

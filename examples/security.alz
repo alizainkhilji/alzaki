@@ -1,0 +1,12 @@
+// Alzaki is secure by default.
+// This program has NO filesystem, network or system permission.
+// Uncommenting any line below is refused by the secure runtime:
+//
+// print(readFile("secret.txt"));   // Permission denied: filesystem
+// print(fetch("https://example.com")); // Permission denied: network
+// print(exec("whoami"));           // Permission denied: system
+//
+// Runaway programs are stopped by resource limits instead of hanging:
+// while (true) { }                 // stopped by the loop/step limit
+
+print("secure by default");

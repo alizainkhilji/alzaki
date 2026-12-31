@@ -15,8 +15,15 @@ test("recursion and closures", () => {
 test("arrays and builtins", () => {
   assert.deepEqual(capture("let a = [1,2]; push(a, 3); print(len(a)); print(a[2]);"), ["3", "3"]);
 });
-test("lexer reports line numbers on errors", () => {
-  assert.throws(() => tokenize("let x = @;"), /line 1/);
+test("lexer reports line and column on errors", () => {
+  try {
+    tokenize("let x = @;");
+    assert.fail("expected a lexer error");
+  } catch (e) {
+    assert.equal(e.line, 1);
+    assert.equal(e.column, 9);
+    assert.match(e.format("let x = @;", "t.alz"), /t\.alz:1:9/);
+  }
 });
 test("division by zero is an error, not Infinity", () => {
   assert.throws(() => run("print(1 / 0);", () => {}), /Division by zero/);
