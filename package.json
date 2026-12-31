@@ -1,1 +1,31 @@
-{"author":"Ali Zain Khilji","bin":{"alzaki":"src/cli.js"},"description":"Alzaki — a smart, secure, AI-ready programming language. Phase 1: lexer, parser, static type checker, secure sandboxed runtime and CLI.","homepage":"https://alizain.indevs.in","license":"MIT","main":"src/index.js","name":"alzaki","repository":{"type":"git","url":"https://github.com/alizainkhilji/mini-language-interpreter"},"scripts":{"bench":"node benchmarks/bench.js","demo":"node src/cli.js run examples/fib.alz","start":"node src/cli.js repl","test":"node --test"},"type":"module","version":"0.1.0"}
+{
+  "author": "Ali Zain Khilji",
+  "bin": {
+    "alzaki": "src/cli.js"
+  },
+  "description": "Alzaki \u2014 a smart, secure, AI-ready programming language. Structs, enums, pattern matching, generics, bytecode VM, scoped permissions, async tasks, package manager and LSP.",
+  "homepage": "https://alizain.indevs.in",
+  "license": "MIT",
+  "main": "src/index.js",
+  "name": "alzaki",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alizainkhilji/alzaki"
+  },
+  "scripts": {
+    "bench": "node benchmarks/bench.js",
+    "demo": "node src/cli.js run examples/fib.alz",
+    "start": "node src/cli.js repl",
+    "test": "node --test"
+  },
+  "type": "module",
+  "version": "0.7.0",
+  "keywords": [
+    "programming-language",
+    "compiler",
+    "bytecode-vm",
+    "sandbox",
+    "security",
+    "type-checker"
+  ]
+}

@@ -1,0 +1,3 @@
+import "mathlib.alz" as math;
+print(math.double(21));
+print(math.ANSWER);

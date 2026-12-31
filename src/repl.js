@@ -3,18 +3,13 @@ import { createInterface } from "node:readline";
 import { tokenize } from "./lexer.js";
 import { parse } from "./parser.js";
 import { checkProgram } from "./checker.js";
-import { evaluate, createGlobalEnv, DEFAULT_LIMITS, DEFAULT_PERMISSIONS } from "./interpreter.js";
+import { evaluate, createGlobalEnv, makeContext } from "./interpreter.js";
 import { AlzakiError } from "./errors.js";
 
 // Interactive shell. Each line is type-checked, then run in the same secure
 // runtime as files: no filesystem/network/system access, resource limits on.
 export function startRepl() {
-  const ctx = {
-    output: console.log,
-    limits: { ...DEFAULT_LIMITS },
-    permissions: { ...DEFAULT_PERMISSIONS },
-    steps: 0, callDepth: 0, outputLines: 0,
-  };
+  const ctx = makeContext({ output: console.log });
   const env = createGlobalEnv(ctx);
   const known = {};
   console.log("Alzaki REPL — type statements ending with ;  (Ctrl+C to exit)");

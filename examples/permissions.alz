@@ -1,0 +1,9 @@
+// This program declares what it needs. The host must approve it:
+//   alzaki run examples/permissions.alz --approve-manifest
+// Without approval the run is refused before any file is touched.
+permissions {
+  filesystem: read(".");
+  network: none;
+  system: none;
+}
+print(unwrap(listDir(".")));

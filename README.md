@@ -3,37 +3,41 @@
 **A smart, secure, AI-ready programming language.**
 Named from **Al**i **Za**in **Khi**lji.
 
-Alzaki is built phase by phase, with every claim proven by tests and
-benchmarks. Phase 1 (v0.1.0) is a complete foundation: lexer, parser, AST,
-a **static type checker** that catches mistakes before the program runs, and
-a **secure-by-default runtime** — no filesystem, network or system access
-unless the host explicitly grants it, with resource limits that stop
-runaway programs cleanly.
+Alzaki is readable, checks types before it runs, and is **secure by
+default**: a program gets no filesystem, network or system access unless
+the host grants a scoped permission. Every claim here is proven by the
+test suite (48 tests) and published benchmarks.
 
 > Honest scope: Alzaki does not claim to be ahead of Python, JavaScript or
-> Rust. Those languages took years. The roadmap in
-> [docs/BLUEPRINT.md](docs/BLUEPRINT.md) shows exactly what is done, what is
-> next, and what is only planned.
+> Rust — those took years. What is not done yet (JIT, WASM, parallel
+> threads, hosted registry, debugger) is listed plainly in the
+> [blueprint](docs/BLUEPRINT.md#what-is-not-done-yet-honest-list).
 
 ## Quick start
 
 ```bash
-alzaki run examples/fib.alz      # run a program
-alzaki check examples/typed.alz  # type-check only
-alzaki test                      # 23 tests
-alzaki repl                      # interactive shell
-npm run bench                    # benchmarks
+alzaki run examples/shapes.alz    # structs, enums, pattern matching
+alzaki run examples/fib.alz --vm  # bytecode VM engine
+alzaki check examples/typed.alz   # type-check only
+alzaki test                       # 48 tests
+alzaki repl                       # interactive shell
+npm run bench                     # interpreter vs VM benchmarks
 ```
 
 ## Example
 
 ```alzaki
-fn calculate(a: Number, b: Number) -> Number {
-  return a + b;
+enum Shape { Circle(Number), Rect(Number, Number), Empty }
+
+fn area(s: Shape) -> Number {
+  return match s {
+    Shape.Circle(r) => 3 * r * r,
+    Shape.Rect(w, h) => w * h,
+    Shape.Empty => 0
+  };
 }
 
-const result: Number = calculate(20, 30);
-print(result);   // 50
+print(area(Shape.Circle(2)));   // 12
 ```
 
 Pass a String where a Number is required and Alzaki stops you **before**
@@ -41,58 +45,60 @@ running, pointing at the exact character:
 
 ```text
 typed.alz:3:18  error[A3001]: Type mismatch in argument 1: expected Number, got String
-  print(calculate("20", 30));
-                   ^
 ```
 
 ## Security by default
 
 ```alzaki
-print(readFile("secret.txt"));  // refused: Permission denied (filesystem)
-while (true) { }                // stopped by loop/step limits, never hangs
+permissions {
+  filesystem: read("./data");
+  network: none;
+  system: none;
+}
+print(unwrap(readFile("data/note.txt")));
 ```
 
-Programs receive no filesystem, network or system capability unless the
-host grants it, and step, loop, call-depth, output, string and array limits
-bound every run. See the security model in the
-[blueprint](docs/BLUEPRINT.md#security-model).
+The manifest declares what a program needs; it grants nothing until the
+host approves it. File access stays inside granted folders (symlink escape
+blocked), network only to granted hosts, system only exact granted
+commands without a shell. Resource limits stop runaway programs cleanly.
+Installed packages are verified by SHA-256 integrity and optional Ed25519
+signatures. See [SECURITY.md](SECURITY.md).
 
-## What Phase 1 includes
+## What is included (v0.7.0, Phases 1-7)
 
-- Lexer and recursive-descent parser; every token and AST node carries
-  line and column for precise diagnostics
-- Gradual static type checker: annotations, inference, const enforcement,
-  undefined-name and arity checks, Bool conditions
-- Secure sandboxed runtime with capability permissions and resource limits
-- Closures, recursion, arrays with bounds checking, no silent coercion
-- CLI: `alzaki run`, `alzaki check`, `alzaki test`, `alzaki repl`
-- Structured errors with stable codes (`A1xxx` lexer … `A6xxx` permissions)
+- **Language:** structs, enums, pattern matching, generics with inference,
+  modules, `Option`/`Result` with `?`, gradual static type checker
+- **Compiler:** bytecode compiler (constant folding, dead branches) and
+  stack VM, tested for output identical to the interpreter
+- **Security:** scoped permissions enforced, permission manifests, verified
+  packages, `alzaki audit` capability scanner
+- **Runtime:** async/await cooperative tasks, channels, standard library
+  (JSON, date/time, regex, collections, HTTP behind permission)
+- **Ecosystem:** formatter, linter, package manager with local registry and
+  lockfile, LSP server (diagnostics, hover, completion)
+- **Hardening:** seeded fuzz tests, stress tests, CI on
+  Linux/Windows/macOS, changelog and security policy
 - Zero dependencies; runs on Node.js
 
-## Benchmarks (baseline, honest numbers)
+## Benchmarks
 
-Node v24.22.1, linux/x64, tree-walking interpreter — the bytecode VM in
-Phase 3 is where speed work happens. Reproduce with `npm run bench`.
+Node v24.22.1, linux/x64, median of 3 — full report in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md). Reproduce with `npm run bench`.
 
-| Case | Time | Result |
-|---|---|---|
-| fib(20) recursion | 671.6 ms | 6765 |
-| loop sum 1..100000 | 329.0 ms | 5000050000 |
-| array push + sum 10000 | 187.3 ms | 49995000 |
-| string concat 5000 | 96.7 ms | 5000 |
+| Case | Interpreter | Bytecode VM | Speedup |
+|---|---|---|---|
+| fib(20) recursion | 306.5 ms | 98.8 ms | 3.10x |
+| loop sum 1..100000 | 287.3 ms | 96.6 ms | 2.97x |
+| array push + sum 10000 | 101.1 ms | 105.6 ms | 0.96x |
+| string concat 5000 | 16.3 ms | 9.9 ms | 1.65x |
 
 ## Documentation
 
-- [Blueprint](docs/BLUEPRINT.md) — vision, architecture, security model, roadmap
-- [Language reference](docs/SPEC.md) — only what actually runs today
-- [Phase 1 audit](docs/AUDIT.md) — weaknesses found, fixes, honest limitations
-
-## Roadmap
-
-Phase 2: generics, structs, enums, pattern matching, modules.
-Phase 3: IR, bytecode VM, optimizer. Phase 4: permission manifests and
-verified packages. Then async/concurrency, package manager, LSP, and a
-production release with fuzzing and cross-platform builds.
+- [Blueprint](docs/BLUEPRINT.md) — vision, architecture, security, roadmap
+- [Language reference](docs/SPEC.md) — only what actually runs
+- [Benchmarks](docs/BENCHMARKS.md) — honest numbers, both engines
+- [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md)
 
 ## Author
 

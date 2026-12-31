@@ -1,0 +1,13 @@
+// Cooperative tasks and channels
+async fn work(n: Number) -> Number { return n * 3; }
+print(await work(7));
+
+let ch = channel();
+let producer = spawn(fn() {
+  send(ch, "salaam");
+  send(ch, "duniya");
+  return 0;
+});
+print(await producer);
+print(recv(ch));
+print(recv(ch));

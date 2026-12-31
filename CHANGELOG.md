@@ -1,0 +1,35 @@
+# Changelog
+
+## 0.7.0 — Phases 2-7
+
+- **Phase 2, advanced language:** structs (including generic structs),
+  enums, pattern matching, modules with import/export, `Option`/`Result`
+  with `?` propagation, generics with call-site inference, `for` loops,
+  break/continue, compound assignment, map literals.
+- **Phase 3, compiler engine:** bytecode compiler with constant folding and
+  dead-branch elimination, stack VM with slotted locals, `alzaki dis`
+  disassembler, `alzaki run --vm`. VM output is tested identical to the
+  interpreter; benchmarks in docs/BENCHMARKS.md.
+- **Phase 4, security engine:** scoped permissions actually enforced —
+  file access only inside granted folders (symlink escape blocked), network
+  only to granted hosts, system only exact granted commands, source
+  permission manifests requiring host approval, package integrity
+  (SHA-256) and Ed25519 signatures, `alzaki audit` capability scanner.
+- **Phase 5, runtime + stdlib:** async/await and cooperative tasks,
+  channels, JSON, date/time, regex, logging, assertions, collections
+  (map/filter/reduce/sort), HTTP GET behind network permission.
+- **Phase 6, ecosystem:** formatter (`alzaki fmt`), linter (`alzaki lint`),
+  package manager (`init`/`add`/`install`/`publish`/`verify`, local
+  registry, `alzaki.lock`), LSP server (`alzaki lsp`) with diagnostics,
+  hover and completion.
+- **Phase 7, production hardening:** seeded fuzz tests (500 mutated
+  programs, only structured Alzaki errors), stress tests, CI matrix for
+  Linux/Windows/macOS, SECURITY.md, this changelog.
+
+Honest limitations are listed in docs/BLUEPRINT.md ("What is not done yet").
+
+## 0.1.0 — Phase 1
+
+Lexer, parser, AST, gradual static type checker, secure-by-default runtime
+with denied-by-default permissions and resource limits, CLI
+(run/check/test/repl), 23 tests, baseline benchmarks.

@@ -3,6 +3,8 @@ import { fail } from "./errors.js";
 const KEYWORDS = new Set([
   "let", "const", "fn", "if", "else", "while", "return",
   "true", "false", "null", "print",
+  "struct", "enum", "match", "import", "export", "as", "from",
+  "async", "await", "for", "in", "break", "continue", "permissions",
 ]);
 
 // Source text -> tokens. Every token carries line AND column so diagnostics
@@ -40,7 +42,8 @@ export function tokenize(source) {
     if (isDigit(c)) {
       const start = pos();
       let text = "", dots = 0;
-      while (i < source.length && (isDigit(source[i]) || source[i] === ".")) {
+      while (i < source.length && (isDigit(source[i]) ||
+          (source[i] === "." && isDigit(source[i + 1])))) {
         if (source[i] === ".") dots++;
         text += source[i]; advance();
       }
@@ -77,10 +80,10 @@ export function tokenize(source) {
     }
 
     const two = source.slice(i, i + 2);
-    if (["==", "!=", "<=", ">=", "&&", "||", "->"].includes(two)) {
+    if (["==", "!=", "<=", ">=", "&&", "||", "->", "=>", "+=", "-=", "*=", "/="].includes(two)) {
       tokens.push({ type: two, value: two, ...pos() }); advance(2); continue;
     }
-    if ("+-*/%(){}[],;=<>!:".includes(c)) {
+    if ("+-*/%(){}[],;=<>!:.?".includes(c)) {
       tokens.push({ type: c, value: c, ...pos() }); advance(); continue;
     }
     fail("A1005", `Unexpected character '${c}'`, pos());

@@ -34,13 +34,13 @@ Alzaki source (.alz)
         |
    Type checker     gradual static types             [Phase 1: done]
         |
-   Secure runtime   sandbox, permissions, limits     [Phase 1: done]
+   Secure runtime   sandbox, permissions, limits     [Phase 1+4: done]
         |
-   IR + Bytecode VM portable, faster execution       [Phase 3]
+   Bytecode VM      stack machine, slotted locals    [Phase 3: done]
         |
-   Optimizer        dead-code and constant folding   [Phase 3]
+   Optimizer        constant folding, dead branches  [Phase 3: done]
         |
-   Native / WASM    machine code, web embedding      [Phase 5]
+   Native / WASM    machine code, web embedding      [not done yet]
 ```
 
 ## Security model
@@ -55,10 +55,15 @@ run(source, {
 });
 ```
 
-- `readFile` / `writeFile` need `filesystem`, `fetch` needs `network`,
-  `exec` needs `system`. Without the grant the call is refused with
-  `error[A6001]: Permission denied`.
-- A granted-but-unimplemented capability is also refused, never faked.
+- `readFile` / `writeFile` / `listDir` need scoped `filesystem` folders,
+  `fetch` / `httpGet` need granted network hosts, `exec` needs exact
+  granted commands (no shell). Without the grant the call is refused with
+  `error[A6001]: Permission denied`; a broad level without a scope is
+  refused with `error[A6002]`, never silently widened.
+- A source `permissions { ... }` manifest declares needs; it grants nothing
+  until the host approves it. Path escape (including symlinks) is blocked.
+- Installed packages are verified by SHA-256 integrity and optional
+  Ed25519 signatures (`alzaki verify`).
 - Limits bound steps, loop iterations, call depth, output lines, string
   size and array size, so infinite loops and recursion stop with a clear
   error instead of hanging.
@@ -70,12 +75,12 @@ run(source, {
 | Phase | Scope | Status |
 |---|---|---|
 | 1. Foundation | Lexer, parser, AST, type checker, secure runtime, CLI (`alzaki run/check/test/repl`), tests, benchmarks, spec | **Done (v0.1.0)** |
-| 2. Advanced language | Type inference depth, generics, structs, enums, pattern matching, modules, `Option`/`Result` | Next |
-| 3. Compiler engine | IR, bytecode compiler + VM, optimizer, safe memory model | Planned |
-| 4. Security engine | Permission manifests in source, verified packages, security scanner | Planned |
-| 5. Advanced runtime | Async/await, concurrency + channels, networking, WebAssembly | Planned |
-| 6. Developer ecosystem | Package manager + registry, formatter/linter, LSP, debugger, docs site | Planned |
-| 7. Production release | Fuzzing, cross-platform builds, stable spec, LTS, security advisories | Planned |
+| 2. Advanced language | Structs, enums, pattern matching, modules, `Option`/`Result`, generics | **Done (v0.7.0)** |
+| 3. Compiler engine | Bytecode compiler + VM, constant folding, dead-branch elimination, disassembler | **Done (v0.7.0)** |
+| 4. Security engine | Scoped permissions enforced, permission manifests, verified packages, `alzaki audit` scanner | **Done (v0.7.0)** |
+| 5. Advanced runtime | Async/await + cooperative tasks, channels, stdlib (JSON/date/regex/HTTP) | **Done (v0.7.0)** |
+| 6. Developer ecosystem | Package manager (local registry), formatter, linter, LSP | **Done (v0.7.0)** |
+| 7. Production release | Fuzz + stress tests, CI matrix (Linux/Windows/macOS), changelog, security policy | **Done (v0.7.0)** |
 
 ## Design rules
 
@@ -85,3 +90,16 @@ run(source, {
   a source underline, and a hint where one helps.
 - No silent coercion: `"a" - 1` and `true + 1` are errors, not surprises.
 - Cryptography is never invented here; audited implementations only.
+
+## What is not done yet (honest list)
+
+- No JIT, no native code generation, no WebAssembly target.
+- Tasks are cooperative (run when awaited), not parallel OS threads.
+- The package registry is local (`~/.alzaki/registry` or `ALZAKI_REGISTRY`);
+  there is no hosted registry or website yet.
+- No debugger with breakpoints; the LSP covers diagnostics, hover and
+  completion, not rename/go-to-definition.
+- The formatter does not preserve comments.
+- HTTP GET uses the system `curl` when the host grants network access.
+- Cross-platform CI is configured; only Linux results are verified locally
+  until the GitHub Actions matrix reports back.

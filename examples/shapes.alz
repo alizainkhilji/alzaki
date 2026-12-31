@@ -1,0 +1,23 @@
+// Structs, enums, pattern matching, generics, Option/Result
+struct Point { x: Number, y: Number }
+enum Shape { Circle(Number), Rect(Number, Number), Empty }
+
+fn area(s: Shape) -> Number {
+  return match s {
+    Shape.Circle(r) => 3 * r * r,
+    Shape.Rect(w, h) => w * h,
+    Shape.Empty => 0
+  };
+}
+
+let p = Point { x: 3, y: 4 };
+print(p.x + p.y);
+print(area(Shape.Circle(2)));
+print(area(Shape.Rect(3, 5)));
+
+fn first<T>(items: Array<T>) -> Option<T> {
+  if (len(items) == 0) { return None; }
+  return Some(items[0]);
+}
+print(first([10, 20, 30]));
+print(first([]));

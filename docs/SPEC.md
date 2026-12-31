@@ -1,7 +1,8 @@
-# Alzaki Language Reference (Phase 1, v0.1.0)
+# Alzaki Language Reference (v0.7.0)
 
-This reference describes only what actually runs today. Planned features
-live in [BLUEPRINT.md](BLUEPRINT.md) and are not claimed here.
+This reference describes only what actually runs today, proven by the test
+suite (`npm test`, 48 tests). Planned work lives in
+[BLUEPRINT.md](BLUEPRINT.md) under "What is not done yet".
 
 ## Values and types
 
@@ -11,102 +12,169 @@ live in [BLUEPRINT.md](BLUEPRINT.md) and are not claimed here.
 | `String` | `"hello"`, escapes `\n \t \r \" \\` |
 | `Bool` | `true`, `false` |
 | `Null` | `null` |
-| `Array` | `[1, 2, 3]`, indexed from 0, bounds-checked |
+| `Array<T>` | `[1, 2, 3]`, 0-indexed, bounds-checked |
+| `Map` | `{"name": "Ali"}` — `map["name"]` returns `Option` |
+| `Option<T>` | `Some(7)`, `None` |
+| `Result<T, E>` | `Ok(5)`, `Err("failed")` |
 | `Function` | `fn(x) { return x * 2; }` |
+| `Task<T>` | returned by async functions and `spawn` |
+| `Channel` | `channel()` |
+| Struct / enum names | declared with `struct` / `enum` |
 | `Any` | gradual-typing escape hatch for unannotated code |
-| `Void` | return annotation for functions that return nothing useful |
 
-## Variables
+## Variables and functions
 
 ```alzaki
 let count = 0;              // mutable, type inferred
 let name: String = "Ali";   // annotated, checked before running
-const limit: Number = 100;  // immutable; reassignment is an error
-count = count + 1;
+const limit: Number = 100;  // immutable
+count += 1;                 // compound assignment
+
+fn calculate(a: Number, b: Number) -> Number { return a + b; }
+fn id<T>(value: T) -> T { return value; }   // generics, inferred at calls
 ```
 
-Assigning a value of the wrong type to a typed or inferred variable is a
-type error caught by `alzaki check`, before the program runs.
+Wrong types, undefined names, const reassignment and bad calls are caught
+by `alzaki check` before the program runs, with exact line/column.
 
-## Functions
+## Structs, enums, pattern matching
 
 ```alzaki
-fn calculate(a: Number, b: Number) -> Number {
-  return a + b;
-}
-print(calculate(20, 30));   // 50
+struct Point { x: Number, y: Number }
+struct Box<T> { value: T }
+enum Shape { Circle(Number), Rect(Number, Number), Empty }
 
-let square = fn(n: Number) -> Number { return n * n; };  // closures work
+fn area(s: Shape) -> Number {
+  return match s {
+    Shape.Circle(r) => 3 * r * r,
+    Shape.Rect(w, h) => w * h,
+    Shape.Empty => 0
+  };
+}
+let p = Point { x: 3, y: 4 };
+print(p.x + p.y);
 ```
 
-Functions are first-class, capture their defining scope, and may recurse.
-Wrong argument count or types are type errors. Unannotated parameters are
-`Any` and stay dynamic.
+Match also works on literals, `Some`/`None`, `Ok`/`Err`, bindings and `_`.
+A match with no matching arm is a runtime error, never a silent null.
+
+## Option, Result, error propagation
+
+```alzaki
+fn div(a: Number, b: Number) -> Result<Number, String> {
+  if (b == 0) { return Err("division by zero"); }
+  return Ok(a / b);
+}
+fn compute() -> Result<Number, String> {
+  let x = div(10, 2)?;   // ? unwraps Ok, returns Err early
+  return Ok(x + 1);
+}
+print(unwrapOr(None, 99));
+```
 
 ## Control flow
 
-```alzaki
-if (count > 10) { print("big"); } else { print("small"); }
-
-let i = 0;
-while (i < 5) { print(i); i = i + 1; }
-```
-
-Conditions must be `Bool` when their type is known. Blocks create scopes.
+`if`/`else` (including `else if`), `while`, `for x in iterable`
+(arrays, strings, maps, `range(...)`), `break`, `continue`, blocks as
+scopes. Conditions must be `Bool` when their type is known.
 
 ## Operators
 
-`+ - * / %`, comparisons `< > <= >=`, equality `== !=`, logic `&& ||`,
-unary `- !`, with standard precedence. There is no silent coercion:
-`+` combines two Numbers or two Strings; anything else is an error.
-Division and modulo by zero are errors, never `Infinity`/`NaN`.
+`+ - * / %`, comparisons, equality (deep for arrays/structs/enums/maps),
+logic `&& ||`, unary `- !`, member access `a.b`, index `a[i]`, propagate
+`expr?`, `await expr`. No silent coercion; division by zero is an error.
 
-## Arrays
+## Modules
 
 ```alzaki
-let a = [1, 2];
-push(a, 3);
-print(len(a));   // 3
-print(a[2]);     // 3
-a[0] = 9;
+// mathlib.alz
+export fn double(n: Number) -> Number { return n * 2; }
+
+// main.alz
+import "mathlib.alz" as math;
+import { double } from "mathlib.alz";
+print(math.double(21));
 ```
 
-Indexes must be whole numbers inside the bounds; use `push` to append.
+Only exported names are visible. Circular imports are refused. Installed
+packages resolve from `alzaki_modules/<name>/main.alz`.
 
-## Builtins
+## Async, tasks, channels
 
-`len`, `push`, `str`, `num`, `abs`, `floor`, `ceil`, `sqrt`, `min`, `max`,
-`type` (returns `"Number"`, `"String"`, `"Bool"`, `"Array"`, `"Null"` or
-`"Function"`). Builtins cannot be overwritten.
+```alzaki
+async fn work(n: Number) -> Number { return n * 3; }
+print(await work(7));
 
-Capability builtins exist but are **denied by default**:
-`readFile`, `writeFile` (filesystem), `fetch` (network), `exec` (system).
-The host must grant the permission explicitly; see the blueprint.
-
-## Comments
-
-`// line comments` and `/* block comments */`.
-
-## Errors
-
-Every error is structured with a stable code, line and column:
-
-```text
-examples/typed.alz:3:18  error[A3001]: Type mismatch in argument 1: expected Number, got String
-  print(calculate("20", 30));
-                   ^
+let ch = channel();
+let producer = spawn(fn() { send(ch, "salaam"); return 0; });
+print(await producer);
+print(recv(ch));   // Some(salaam)
 ```
 
-Error code ranges: `A1xxx` lexer, `A2xxx` parser, `A3xxx` type checker,
-`A4xxx` runtime, `A5xxx` resource limits, `A6xxx` permissions.
+Tasks are **cooperative**: they run when awaited (unawaited spawned tasks
+are drained at program end). This is structure, not parallel threads.
+
+## Permissions (secure by default)
+
+```alzaki
+permissions {
+  filesystem: read("./data");
+  network: none;
+  system: none;
+}
+print(unwrap(readFile("data/note.txt")));
+```
+
+The manifest declares needs; the host must approve
+(`alzaki run file.alz --approve-manifest`) or grant scoped permissions
+(`--allow-read=<dir>`, `--allow-write=<dir>`, `--allow-net=<host>`,
+`--allow-command=<name>`). Without a grant, capability calls are refused.
+`readFile`/`writeFile`/`listDir`/`httpGet`/`exec` return `Result`.
+
+Resource limits bound steps, loop iterations, call depth, output lines,
+string and array sizes.
+
+## Standard library
+
+Collections: `len push pop range map filter reduce sort reverse join split
+contains keys values has`. Strings: `upper lower trim startsWith endsWith
+replace str num`. Math: `abs floor ceil round sqrt pow min max`.
+Option/Result: `Some Ok Err unwrap unwrapOr isSome isNone isOk isErr`.
+JSON: `jsonParse jsonStringify`. Date: `now dateParts formatDate`.
+Regex: `regexTest regexReplace regexFind`. Testing: `assert assertEqual
+log`. Tasks: `spawn channel send recv sleep`.
+Capability-gated: `readFile writeFile listDir fetch httpGet exec env`.
+
+## Engines
+
+Two engines, same semantics, tested for identical output:
+
+- Tree-walking interpreter (default)
+- Bytecode VM: `alzaki run file.alz --vm`, disassembly via `alzaki dis`
 
 ## CLI
 
 ```bash
-alzaki run <file.alz> [--max-steps N] [--max-depth N]
-alzaki check <file.alz>   # type-check only
-alzaki test               # language test suite
-alzaki repl               # interactive shell
-alzaki --help
-alzaki --version
+alzaki run <file.alz> [--vm] [--allow-read=<dir>] [--allow-net=<host>]
+                      [--allow-command=<name>] [--approve-manifest]
+alzaki check <file.alz>     # type-check only
+alzaki dis <file.alz>       # bytecode disassembly
+alzaki fmt <file.alz> [--write]
+alzaki lint <file.alz>
+alzaki audit <file.alz>     # security / capability scan
+alzaki test [file.alz]
+alzaki repl
+alzaki init [name]
+alzaki add <package|folder>
+alzaki install
+alzaki publish              # local registry (~/.alzaki/registry)
+alzaki verify               # integrity check against alzaki.lock
+alzaki lsp                  # language server over stdio
 ```
+
+## Errors
+
+Structured, stable codes, line and column, source underline, hint:
+`A1xxx` lexer, `A2xxx` parser, `A3xxx` type checker, `A4xxx` runtime,
+`A5xxx` resource limits, `A6xxx` permissions, `A7xxx` bytecode,
+`A8xxx` packages.
